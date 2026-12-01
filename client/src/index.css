@@ -1,21 +1,23 @@
 /* ===== Цвета и общие переменные ===== */
 :root {
-  --color-bg: #f3f6fb;
+  --color-bg: #f7f5f2;
   --color-surface: #ffffff;
-  --color-text: #1f2937;
-  --color-muted: #6b7280;
-  --color-border: #dbe2ec;
+  --color-text: #2b2d31;
+  --color-muted: #6f6a64;
+  --color-border: #e4ddd4;
 
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-primary-light: #e0ebff;
-  --color-accent: #f59e0b;
+  --color-dark: #2b2d31;
+  --color-primary: #c2603f;
+  --color-primary-hover: #a84f32;
+  --color-primary-light: #f5e7e0;
+  --color-beige: #e8ded3;
+  --color-accent: #d9a441;
   --color-success: #16a34a;
   --color-danger: #dc2626;
 
   --radius: 10px;
-  --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
-  --shadow-hover: 0 8px 20px rgba(15, 23, 42, 0.12);
+  --shadow: 0 2px 8px rgba(43, 45, 49, 0.06);
+  --shadow-hover: 0 8px 20px rgba(43, 45, 49, 0.12);
 
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
@@ -62,7 +64,7 @@ a {
 
 /* ===== Шапка ===== */
 .header {
-  background: var(--color-primary);
+  background: var(--color-dark);
   color: #fff;
   box-shadow: var(--shadow);
 }
@@ -103,9 +105,9 @@ a {
 /* ===== Подвал ===== */
 .footer {
   padding: 20px 0;
-  color: #cbd5e1;
+  color: #b8b1a9;
   font-size: 0.875rem;
-  background: #1e293b;
+  background: #1f2023;
 }
 
 /* ===== Главный блок ===== */
@@ -113,7 +115,7 @@ a {
   margin-bottom: 40px;
   padding: 40px 24px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #2b2d31 0%, #4a3f3a 100%);
   color: #fff;
 }
 
@@ -159,7 +161,7 @@ a {
   margin-bottom: 12px;
   font-size: 1.5rem;
   border-radius: 50%;
-  background: var(--color-primary-light);
+  background: var(--color-beige);
 }
 
 .card__title {
@@ -221,10 +223,10 @@ a {
   width: 44px;
   height: 44px;
   font-size: 1.1rem;
-  color: var(--color-primary);
+  color: var(--color-dark);
   border: 1px solid var(--color-border);
   border-radius: 50%;
-  background: var(--color-primary-light);
+  background: var(--color-beige);
   cursor: pointer;
   transition: transform 0.3s;
 }
@@ -389,9 +391,9 @@ a {
 }
 
 .alert--info {
-  color: #1e3a8a;
-  background: var(--color-primary-light);
-  border: 1px solid #bfd4ff;
+  color: #5a4a3f;
+  background: var(--color-beige);
+  border: 1px solid var(--color-border);
 }
 
 /* ===== Вход / Регистрация ===== */
@@ -437,7 +439,7 @@ a {
   margin-bottom: 20px;
   padding: 4px;
   border-radius: var(--radius);
-  background: var(--color-primary-light);
+  background: var(--color-beige);
   width: fit-content;
   max-width: 100%;
   overflow-x: auto;
@@ -446,7 +448,7 @@ a {
 .tabs__item {
   padding: 8px 16px;
   font: inherit;
-  color: var(--color-primary);
+  color: var(--color-text);
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -457,7 +459,7 @@ a {
 .tabs__item--active {
   color: #fff;
   font-weight: 600;
-  background: var(--color-primary);
+  background: var(--color-dark);
 }
 
 /* ===== Мои билеты ===== */
@@ -531,13 +533,13 @@ a {
 }
 
 .badge--upcoming {
-  color: #166534;
-  background: #dcfce7;
+  color: #3f6b45;
+  background: #e3ecdf;
 }
 
 .badge--completed {
-  color: #374151;
-  background: #e5e7eb;
+  color: #5c5852;
+  background: var(--color-beige);
 }
 
 .badge--cancelled {
@@ -576,7 +578,7 @@ a {
   font-weight: 700;
   color: #fff;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #c2603f 0%, #8f4a33 100%);
 }
 
 .account__info {

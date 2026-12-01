@@ -95,6 +95,11 @@ a {
   background: rgba(255, 255, 255, 0.18);
 }
 
+.header__nav a.active {
+  background: rgba(255, 255, 255, 0.28);
+  font-weight: 600;
+}
+
 /* ===== Подвал ===== */
 .footer {
   padding: 20px 0;
@@ -230,6 +235,9 @@ a {
 
 /* ===== Кнопки ===== */
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 44px;
   padding: 0 22px;
   font: inherit;
@@ -325,5 +333,302 @@ a {
 
   .cards-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ===== Общие элементы страниц ===== */
+.page-title {
+  margin: 0 0 20px;
+  font-size: 1.8rem;
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.form-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.form-field input {
+  height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #fff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-field input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+.alert {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.alert--error {
+  color: #991b1b;
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+}
+
+.alert--info {
+  color: #1e3a8a;
+  background: var(--color-primary-light);
+  border: 1px solid #bfd4ff;
+}
+
+/* ===== Вход / Регистрация ===== */
+.auth {
+  display: flex;
+  justify-content: center;
+}
+
+.auth__card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px;
+  border-top: 4px solid var(--color-primary);
+}
+
+.auth__title {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
+  text-align: center;
+}
+
+.auth__subtitle {
+  margin: 0 0 24px;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.auth__footer {
+  margin: 16px 0 0;
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.auth__footer a {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* ===== Вкладки ===== */
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--color-primary-light);
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabs__item {
+  padding: 8px 16px;
+  font: inherit;
+  color: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tabs__item--active {
+  color: #fff;
+  font-weight: 600;
+  background: var(--color-primary);
+}
+
+/* ===== Мои билеты ===== */
+.tickets__search {
+  max-width: 400px;
+}
+
+.tickets-list {
+  display: grid;
+  gap: 16px;
+}
+
+.ticket {
+  border-left: 5px solid var(--color-primary);
+}
+
+.ticket__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.ticket__number {
+  font-weight: 700;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.ticket__route {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.ticket__time {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.ticket__station {
+  color: var(--color-muted);
+}
+
+.ticket__line {
+  color: var(--color-primary);
+}
+
+.ticket__details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.ticket__price {
+  margin-left: auto;
+  color: var(--color-text);
+  font-size: 1.05rem;
+}
+
+/* Значки статуса */
+.badge {
+  padding: 3px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.badge--upcoming {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.badge--completed {
+  color: #374151;
+  background: #e5e7eb;
+}
+
+.badge--cancelled {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+/* Пустой список / 404 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.empty-state__icon {
+  font-size: 2.5rem;
+}
+
+/* ===== Аккаунт ===== */
+.account__card {
+  max-width: 520px;
+  padding: 28px;
+}
+
+.account__avatar {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 20px;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+}
+
+.account__info {
+  margin: 0 0 24px;
+}
+
+.account__info div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.account__info dt {
+  color: var(--color-muted);
+}
+
+.account__info dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  word-break: break-all;
+}
+
+.account__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ===== Новые страницы на телефоне ===== */
+@media (max-width: 600px) {
+  .auth__card {
+    padding: 24px 16px;
+  }
+
+  .tabs {
+    width: 100%;
+  }
+
+  .tabs__item {
+    flex: 1;
+    padding: 8px 10px;
+  }
+
+  .ticket__price {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .account__actions .btn {
+    flex: 1;
   }
 }

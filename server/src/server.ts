@@ -1,6 +1,6 @@
 import { createApp } from './app'
 import { config } from './config'
-import { seed } from './db/store'
+import { seed } from './db/seed'
 
 seed()
 

@@ -1,10 +1,12 @@
-import bcrypt from 'bcryptjs'
-
 // ВРЕМЕННОЕ хранилище в памяти вместо PostgreSQL.
+// Таблицы повторяют раздел 8 технического дизайна.
 // Данные пропадают при перезапуске сервера. Когда подключим БД,
 // поменяются только файлы *.repository.ts — сервисы и контроллеры останутся как есть.
 
 export type Role = 'PASSENGER' | 'ADMIN'
+export type SeatClass = 'ECONOMY' | 'BUSINESS'
+export type TicketStatus = 'CONFIRMED' | 'CANCELLED'
+export type TripStatus = 'SCHEDULED' | 'CANCELLED'
 
 export type User = {
   id: number
@@ -15,68 +17,114 @@ export type User = {
   createdAt: Date
 }
 
-export type SeatClass = 'ECONOMY' | 'BUSINESS'
-export type TicketStatus = 'CONFIRMED' | 'CANCELLED'
+export type Station = { id: number; name: string }
+
+export type Train = { id: number; trainNumber: string }
+
+export type Carriage = {
+  id: number
+  trainId: number
+  carriageNo: number
+  seatClass: SeatClass
+  rowsCount: number
+  layout: string // 'AB_CD' — буквы мест и _ для прохода
+  isActive: boolean
+}
+
+export type Seat = {
+  id: number
+  trainId: number
+  carriageNo: number
+  rowNo: number
+  seatLetter: string
+  seatLabel: string // '12A'
+  isActive: boolean
+}
+
+export type Route = {
+  id: number
+  trainId: number
+  name: string
+  departureTime: string // '07:00' — местное время первой станции
+  utcOffsetMin: number // смещение часового пояса (зимой Европа = +60)
+}
+
+export type RouteStop = {
+  routeId: number
+  stationId: number
+  stopOrder: number
+  arrivalOffsetMin: number | null // у первой остановки — null
+  departureOffsetMin: number | null // у последней — null
+}
+
+export type Fare = {
+  routeId: number
+  fromStopOrder: number
+  toStopOrder: number
+  seatClass: SeatClass
+  price: string // '19.00'
+  currency: string
+}
+
+export type Trip = {
+  id: number
+  routeId: number
+  trainId: number
+  serviceDate: string // YYYY-MM-DD
+  status: TripStatus
+}
+
+export type TripStop = {
+  tripId: number
+  stopOrder: number
+  stationId: number
+  arrivalAt: Date | null
+  departureAt: Date | null
+}
 
 export type Ticket = {
   id: number
   ticketNumber: string
   userId: number
+  tripId: number
+  seatId: number
+  fromStopOrder: number
+  toStopOrder: number
+  price: string
+  currency: string
   status: TicketStatus
+  // Копии на момент покупки (см. раздел 8 «Зачем копии?»)
+  passengerName: string
   trainNumber: string
-  date: string // YYYY-MM-DD
-  fromName: string
-  toName: string
-  departureAt: Date
-  arrivalAt: Date
   carriageNo: number
   seatLabel: string
   seatClass: SeatClass
-  priceAmount: string
-  currency: string
+  fromStationName: string
+  toStationName: string
   createdAt: Date
   cancelledAt: Date | null
 }
 
 export const db = {
   users: [] as User[],
+  stations: [] as Station[],
+  trains: [] as Train[],
+  carriages: [] as Carriage[],
+  seats: [] as Seat[],
+  routes: [] as Route[],
+  routeStops: [] as RouteStop[],
+  fares: [] as Fare[],
+  trips: [] as Trip[],
+  tripStops: [] as TripStop[],
   tickets: [] as Ticket[],
-  nextUserId: 1,
-  nextTicketId: 1,
-}
-
-type SeedTicket = Omit<Ticket, 'id' | 'userId' | 'currency' | 'createdAt' | 'cancelledAt'> & {
-  cancelledAt?: Date
-}
-
-// Тестовые данные — те же, что на макетах фронтенда.
-// Вход: anna@example.com / secret123
-export function seed() {
-  const anna: User = {
-    id: db.nextUserId++,
-    name: 'Anna Novak',
-    email: 'anna@example.com',
-    passwordHash: bcrypt.hashSync('secret123', 12),
-    role: 'PASSENGER',
-    createdAt: new Date('2026-11-15T10:00:00Z'),
-  }
-  db.users.push(anna)
-
-  const tickets: SeedTicket[] = [
-    { ticketNumber: 'TTX-7F3K9Q2M', status: 'CONFIRMED', trainNumber: 'T101', date: '2026-12-05', fromName: 'Prague', toName: 'Brno', departureAt: new Date('2026-12-05T06:00:00Z'), arrivalAt: new Date('2026-12-05T08:30:00Z'), carriageNo: 3, seatLabel: '3C', seatClass: 'ECONOMY', priceAmount: '19.00' },
-    { ticketNumber: 'TTX-A2B4C6D8', status: 'CONFIRMED', trainNumber: 'T205', date: '2026-12-20', fromName: 'Brno', toName: 'Vienna', departureAt: new Date('2026-12-20T12:15:00Z'), arrivalAt: new Date('2026-12-20T13:45:00Z'), carriageNo: 1, seatLabel: '2A', seatClass: 'BUSINESS', priceAmount: '35.00' },
-    { ticketNumber: 'TTX-Q9W8E7R6', status: 'CONFIRMED', trainNumber: 'T101', date: '2026-11-12', fromName: 'Prague', toName: 'Vienna', departureAt: new Date('2026-11-12T06:00:00Z'), arrivalAt: new Date('2026-11-12T10:00:00Z'), carriageNo: 2, seatLabel: '7B', seatClass: 'ECONOMY', priceAmount: '29.00' },
-    { ticketNumber: 'TTX-Z1X2C3V4', status: 'CANCELLED', trainNumber: 'T310', date: '2026-12-28', fromName: 'Vienna', toName: 'Prague', departureAt: new Date('2026-12-28T15:00:00Z'), arrivalAt: new Date('2026-12-28T19:00:00Z'), carriageNo: 4, seatLabel: '1D', seatClass: 'ECONOMY', priceAmount: '29.00', cancelledAt: new Date('2026-11-29T12:00:00Z') },
-  ]
-
-  for (const t of tickets) {
-    db.tickets.push({
-      id: db.nextTicketId++,
-      userId: anna.id,
-      currency: 'EUR',
-      createdAt: new Date('2026-11-10T09:00:00Z'),
-      cancelledAt: null,
-      ...t,
-    })
-  }
+  nextId: {
+    user: 1,
+    station: 1,
+    train: 1,
+    carriage: 1,
+    seat: 1,
+    route: 1,
+    trip: 1,
+    ticket: 1,
+  },
 }

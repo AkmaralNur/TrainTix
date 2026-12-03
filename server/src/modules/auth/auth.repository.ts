@@ -11,7 +11,7 @@ export function findById(id: number): User | undefined {
 }
 
 export function insertUser(data: Pick<User, 'name' | 'email' | 'passwordHash'>): User {
-  const user: User = { id: db.nextUserId++, role: 'PASSENGER', createdAt: new Date(), ...data }
+  const user: User = { id: db.nextId.user++, role: 'PASSENGER', createdAt: new Date(), ...data }
   db.users.push(user)
   return user
 }

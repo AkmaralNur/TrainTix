@@ -14,6 +14,7 @@ function Header() {
         <nav className="header__nav" aria-label="Главное меню">
           {user ? (
             <>
+              {user.role === 'ADMIN' && <NavLink to="/admin">Админка</NavLink>}
               <NavLink to="/tickets">Мои билеты</NavLink>
               <NavLink to="/account">{user.name}</NavLink>
             </>

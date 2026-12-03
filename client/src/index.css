@@ -642,7 +642,600 @@ a {
   color: var(--color-muted);
 }
 
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+
+/* =====================================================
+   АДМИНКА
+   ===================================================== */
+
+/* Каркас: меню слева, содержимое справа */
+.admin {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.admin__sidebar {
+  position: sticky;
+  top: 16px;
+  padding: 16px 12px;
+  border-radius: var(--radius);
+  background: var(--color-dark);
+  color: #fff;
+}
+
+.admin__sidebar-title {
+  margin: 0 0 10px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #b8b1a9;
+}
+
+.admin__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin__link {
+  padding: 8px 10px;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.admin__link:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.admin__link.active {
+  background: var(--color-primary);
+  font-weight: 600;
+}
+
+.admin__content {
+  min-width: 0; /* чтобы широкие таблицы не растягивали сетку */
+}
+
+.admin__demo {
+  margin-bottom: 20px;
+}
+
+/* Заголовок страницы с кнопкой справа */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.page-head .page-title {
+  margin: 0;
+}
+
+.page-title__muted {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+/* Цифры на «Обзоре» */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.stat__value {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.stat__label {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+/* Формы админки */
+.admin-form {
+  margin-bottom: 24px;
+}
+
+.admin-form__title {
+  margin: 0 0 16px;
+  font-size: 1.15rem;
+}
+
+.admin-form__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0 16px;
+}
+
+.admin-form__wide {
+  grid-column: span 2;
+}
+
+.admin-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-hint {
+  margin: 0 0 16px;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.admin-hint code,
+.carriage-card code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-beige);
+}
+
+.admin-summary {
+  margin: 0 0 16px;
+  color: var(--color-muted);
+}
+
+.admin-errors {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+/* Выпадающие списки в формах — как поля ввода */
+.form-field select {
+  height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.form-field select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+.form-field input:disabled {
+  background: var(--color-bg);
+  color: var(--color-muted);
+}
+
+/* Строка: поле + кнопка рядом */
+.admin-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.admin-inline .form-field {
+  flex: 1 1 220px;
+}
+
+.admin-inline .btn {
+  margin-bottom: 16px;
+}
+
+/* Поиск и фильтры над таблицей */
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.admin-toolbar .form-field {
+  flex: 1 1 180px;
+  max-width: 320px;
+}
+
+.admin-toolbar__count {
+  margin: 0 0 26px auto;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap; /* не помещается — переносится на новую строку */
+  align-items: flex-end;
+  gap: 0 12px;
+  margin-bottom: 16px;
+}
+
+.admin-filters .form-field {
+  flex: 1 1 140px;
+}
+
+.admin-filters .admin-filters__wide {
+  flex: 2 1 240px;
+}
+
+.admin-filters__reset {
+  margin-bottom: 16px;
+}
+
+/* Дополнительные кнопки */
+.btn--small {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.85rem;
+}
+
+.btn--ghost {
+  color: var(--color-text);
+  background: transparent;
+  border-color: var(--color-border);
+}
+
+.btn--ghost:hover {
+  background: var(--color-bg);
+}
+
+.btn--ghost-danger {
+  color: var(--color-danger);
+  background: transparent;
+  border-color: #f3c4c4;
+}
+
+.btn--ghost-danger:hover {
+  background: #fdecec;
+}
+
+.alert--success {
+  color: #3f6b45;
+  background: #e3ecdf;
+  border: 1px solid #cddcc7;
+}
+
+/* Таблицы */
+.table-wrap {
+  overflow-x: auto; /* на телефоне таблица прокручивается внутри карточки, а не вся страница */
+  margin-bottom: 24px;
+}
+
+.card.table-wrap {
+  padding: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.925rem;
+}
+
+.table th,
+.table td {
+  padding: 12px 14px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.table thead th {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--color-muted);
+  background: var(--color-bg);
+}
+
+.table tbody tr:last-child td,
+.table tbody tr:last-child th {
+  border-bottom: none;
+}
+
+.table tbody tr:hover {
+  background: #fbf9f7;
+}
+
+.table__row--off td {
+  color: var(--color-muted);
+}
+
+.table__muted {
+  font-size: 0.825rem;
+  color: var(--color-muted);
+}
+
+.table__actions {
+  text-align: right;
+}
+
+.table__actions > * + * {
+  margin-left: 6px;
+}
+
+.table__input {
+  width: 90px;
+  height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.table__input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+.table__input:disabled {
+  background: var(--color-bg);
+}
+
+.fares tbody th {
+  font-weight: 600;
+}
+
+/* Дни недели */
+.weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: none;
+}
+
+.weekdays legend {
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.weekdays__item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.weekdays__item input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.weekdays__item--on {
+  color: #fff;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.weekdays__item:focus-within {
+  box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+/* Вагоны и схема мест */
+.carriage-card {
+  margin-bottom: 16px;
+}
+
+.carriage-card--off {
+  opacity: 0.55;
+}
+
+.carriage-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.carriage-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.carriage-card__info {
+  flex: 1;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.carriage-map {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.carriage-map__grid {
+  display: grid;
+  gap: 4px;
+  width: max-content;
+}
+
+.carriage-map__row-no,
+.carriage-map__letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.carriage-map__letter {
+  font-weight: 700;
+}
+
+.carriage-map__aisle {
+  padding: 2px 0;
+  font-size: 0.7rem;
+  letter-spacing: 2px;
+  text-align: center;
+  text-transform: uppercase;
+  color: #b8b1a9;
+  background: repeating-linear-gradient(90deg, transparent 0 8px, var(--color-border) 8px 10px) center / 100% 1px no-repeat;
+}
+
+.seat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.7rem;
+  color: #3f6b45;
+  background: #e3ecdf;
+  border: 1px solid #cddcc7;
+  border-radius: 6px 6px 4px 4px;
+  cursor: pointer;
+}
+
+.seat:disabled {
+  cursor: default;
+}
+
+.seat:not(:disabled):hover {
+  border-color: var(--color-primary);
+}
+
+.seat--disabled {
+  color: #b8b1a9;
+  background: repeating-linear-gradient(45deg, #f1ece6 0 4px, #e8e1d9 4px 8px);
+  border-color: var(--color-border);
+}
+
+.seat--sample {
+  width: 18px;
+  height: 16px;
+  vertical-align: middle;
+  cursor: default;
+}
+
+.seat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 12px;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.admin-preview {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+}
+
+.admin-preview__title {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Окно подтверждения */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(31, 32, 35, 0.55);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 460px;
+}
+
+.dialog__title {
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Админка на планшете и телефоне */
+@media (max-width: 900px) {
+  .admin {
+    grid-template-columns: 1fr;
+  }
+
+  .admin__sidebar {
+    position: static;
+    padding: 8px;
+  }
+
+  .admin__sidebar-title {
+    display: none;
+  }
+
+  /* Меню становится строкой кнопок, которая переносится */
+  .admin__nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .admin__link {
+    font-size: 0.875rem;
+  }
+
+  .admin-form__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-form__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-form__wide {
+    grid-column: auto;
+  }
+
+  .admin-toolbar__count {
+    margin: 0 0 12px;
+  }
+
+  .stat__value {
+    font-size: 1.3rem;
+  }
 }

@@ -9,6 +9,7 @@ function required(name: string): string {
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   isProduction: process.env.NODE_ENV === 'production',
+  databaseUrl: required('DATABASE_URL'),
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresInDays: 7,
 }

@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "concurrently -n server,client -c yellow,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "db:migrate": "npm run db:migrate --prefix server"
   },
   "repository": {
     "type": "git",
@@ -17,5 +20,8 @@
   "bugs": {
     "url": "https://github.com/AkmaralNur/TrainTix/issues"
   },
-  "homepage": "https://github.com/AkmaralNur/TrainTix#readme"
+  "homepage": "https://github.com/AkmaralNur/TrainTix#readme",
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
 }

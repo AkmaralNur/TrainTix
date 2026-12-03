@@ -1,32 +1,125 @@
-import { db, type Ticket } from '../../db/store'
+import { pool, type Db } from '../../db/pool'
+import type { Ticket } from '../../db/types'
 
-// Только работа с данными. Сейчас — память, потом — PostgreSQL.
+// Только работа с данными: SQL-запросы к таблице tickets.
 
-export function findByUser(userId: number): Ticket[] {
-  return db.tickets.filter((t) => t.userId === userId)
+// Билет + дата рейса и время из расписания (не копия!),
+// чтобы пассажир видел актуальное время, если расписание поменяли
+export type TicketView = Ticket & {
+  serviceDate: string
+  departureAt: Date
+  arrivalAt: Date
+}
+
+const TICKET_COLUMNS = `
+  k.id,
+  k.ticket_number     AS "ticketNumber",
+  k.user_id           AS "userId",
+  k.trip_id           AS "tripId",
+  k.seat_id           AS "seatId",
+  k.from_stop_order   AS "fromStopOrder",
+  k.to_stop_order     AS "toStopOrder",
+  k.price,
+  k.currency,
+  k.status,
+  k.passenger_name    AS "passengerName",
+  k.train_number      AS "trainNumber",
+  k.carriage_no       AS "carriageNo",
+  k.seat_label        AS "seatLabel",
+  k.seat_class        AS "seatClass",
+  k.from_station_name AS "fromStationName",
+  k.to_station_name   AS "toStationName",
+  k.created_at        AS "createdAt",
+  k.cancelled_at      AS "cancelledAt"
+`
+
+// tickets k + рейс t + остановка посадки fs + остановка выхода ts
+const TICKET_VIEW_FROM = `
+  FROM tickets k
+  JOIN trips t       ON t.id = k.trip_id
+  JOIN trip_stops fs ON fs.trip_id = k.trip_id AND fs.stop_order = k.from_stop_order
+  JOIN trip_stops ts ON ts.trip_id = k.trip_id AND ts.stop_order = k.to_stop_order
+`
+
+const VIEW_COLUMNS = `
+  ${TICKET_COLUMNS},
+  to_char(t.service_date, 'YYYY-MM-DD') AS "serviceDate",
+  fs.departure_at AS "departureAt",
+  ts.arrival_at   AS "arrivalAt"
+`
+
+export type FindByUserOptions = {
+  status?: 'upcoming' | 'completed' | 'cancelled'
+  q?: string
+  limit: number
+  offset: number
+}
+
+// Мои билеты: фильтр, поиск, сортировка и страницы — всё делает база
+export async function findByUser(userId: number, opts: FindByUserOptions) {
+  const where = ['k.user_id = $1']
+  const params: unknown[] = [userId]
+
+  // Статус для пассажира (раздел 10.7)
+  if (opts.status === 'upcoming') where.push(`k.status = 'CONFIRMED' AND fs.departure_at > now()`)
+  if (opts.status === 'completed') where.push(`k.status = 'CONFIRMED' AND fs.departure_at <= now()`)
+  if (opts.status === 'cancelled') where.push(`k.status = 'CANCELLED'`)
+
+  if (opts.q) {
+    // % и _ в ILIKE — спецсимволы, экранируем их, чтобы искать буквально
+    params.push(`%${opts.q.replace(/[\\%_]/g, '\\$&')}%`)
+    const p = `$${params.length}`
+    where.push(`(k.ticket_number ILIKE ${p} OR k.from_station_name ILIKE ${p} OR k.to_station_name ILIKE ${p})`)
+  }
+
+  // Предстоящие — сначала ближайшие, остальные — сначала новые
+  const order = opts.status === 'upcoming' ? 'ASC' : 'DESC'
+
+  params.push(opts.limit, opts.offset)
+  const { rows } = await pool.query<TicketView & { total: number }>(
+    `SELECT ${VIEW_COLUMNS},
+            COUNT(*) OVER () AS total  -- сколько всего найдено (для страниц)
+     ${TICKET_VIEW_FROM}
+     WHERE ${where.join(' AND ')}
+     ORDER BY fs.departure_at ${order}, k.id ${order}
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  )
+
+  return { items: rows, total: rows[0]?.total ?? 0 }
 }
 
 // Чужой билет не находится — так пассажир не увидит чужие билеты
-export function findByIdForUser(id: number, userId: number): Ticket | undefined {
-  return db.tickets.find((t) => t.id === id && t.userId === userId)
+export async function findByIdForUser(id: number, userId: number, db: Db = pool) {
+  const { rows } = await db.query<TicketView>(
+    `SELECT ${VIEW_COLUMNS} ${TICKET_VIEW_FROM} WHERE k.id = $1 AND k.user_id = $2`,
+    [id, userId],
+  )
+  return rows[0]
 }
 
-export function findConfirmedForSeat(tripId: number, seatId: number): Ticket[] {
-  return db.tickets.filter((t) => t.tripId === tripId && t.seatId === seatId && t.status === 'CONFIRMED')
+export async function existsByNumber(ticketNumber: string, db: Db = pool) {
+  const { rowCount } = await db.query('SELECT 1 FROM tickets WHERE ticket_number = $1', [ticketNumber])
+  return (rowCount ?? 0) > 0
 }
 
-export function existsByNumber(ticketNumber: string): boolean {
-  return db.tickets.some((t) => t.ticketNumber === ticketNumber)
-}
-
-export function insertTicket(data: Omit<Ticket, 'id' | 'createdAt' | 'cancelledAt' | 'status'>): Ticket {
-  const ticket: Ticket = {
-    id: db.nextId.ticket++,
-    status: 'CONFIRMED',
-    createdAt: new Date(),
-    cancelledAt: null,
-    ...data,
-  }
-  db.tickets.push(ticket)
-  return ticket
+// status не передаём — база поставит DEFAULT 'CONFIRMED'
+export async function insertTicket(
+  data: Omit<Ticket, 'id' | 'createdAt' | 'cancelledAt' | 'status'>,
+  db: Db = pool,
+): Promise<number> {
+  const { rows } = await db.query<{ id: number }>(
+    `INSERT INTO tickets (
+       ticket_number, user_id, trip_id, seat_id, from_stop_order, to_stop_order,
+       price, currency, passenger_name, train_number, carriage_no, seat_label,
+       seat_class, from_station_name, to_station_name
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+     RETURNING id`,
+    [
+      data.ticketNumber, data.userId, data.tripId, data.seatId, data.fromStopOrder, data.toStopOrder,
+      data.price, data.currency, data.passengerName, data.trainNumber, data.carriageNo, data.seatLabel,
+      data.seatClass, data.fromStationName, data.toStationName,
+    ],
+  )
+  return rows[0].id
 }

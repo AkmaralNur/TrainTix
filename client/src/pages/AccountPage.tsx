@@ -1,20 +1,31 @@
-import { Link } from 'react-router-dom'
-
-// Тестовые данные — потом заменим на GET /api/auth/me
-const user = {
-  name: 'Anna Novak',
-  email: 'anna@example.com',
-  createdAt: '15.11.2026',
-}
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 
 function AccountPage() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [leaving, setLeaving] = useState(false)
+
+  if (!user) return null // сюда не попасть без входа (RequireAuth), это для TypeScript
+
+  async function handleLogout() {
+    setLeaving(true)
+    try {
+      await logout() // POST /api/auth/logout — сервер удаляет cookie
+      navigate('/', { replace: true })
+    } finally {
+      setLeaving(false)
+    }
+  }
+
   return (
     <section className="account">
       <h1 className="page-title">Аккаунт</h1>
 
       <div className="card account__card">
         <div className="account__avatar" aria-hidden="true">
-          {user.name.charAt(0)}
+          {user.name.charAt(0).toUpperCase()}
         </div>
 
         <dl className="account__info">
@@ -28,7 +39,7 @@ function AccountPage() {
           </div>
           <div>
             <dt>Дата регистрации</dt>
-            <dd>{user.createdAt}</dd>
+            <dd>{new Date(user.createdAt).toLocaleDateString('ru-RU')}</dd>
           </div>
         </dl>
 
@@ -36,8 +47,8 @@ function AccountPage() {
           <Link to="/tickets" className="btn btn--outline">
             Мои билеты
           </Link>
-          <button type="button" className="btn btn--danger">
-            Выйти
+          <button type="button" className="btn btn--danger" onClick={handleLogout} disabled={leaving}>
+            {leaving ? 'Выходим…' : 'Выйти'}
           </button>
         </div>
       </div>

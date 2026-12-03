@@ -1,4 +1,4 @@
-import type { Role } from '../db/store'
+import type { Role } from '../db/types'
 
 declare global {
   namespace Express {

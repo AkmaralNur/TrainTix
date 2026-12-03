@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { config } from '../../config'
-import type { User } from '../../db/store'
+import { isPgError, PG_UNIQUE_VIOLATION } from '../../db/pool'
+import type { User } from '../../db/types'
 import { AppError } from '../../utils/AppError'
 import * as repo from './auth.repository'
 import type { LoginDto, RegisterDto } from './auth.schema'
@@ -24,15 +25,22 @@ export function createToken(user: User): string {
 }
 
 export async function register(dto: RegisterDto) {
-  if (repo.findByEmail(dto.email)) throw new AppError(409, 'EMAIL_TAKEN')
+  if (await repo.findByEmail(dto.email)) throw new AppError(409, 'EMAIL_TAKEN')
 
   const passwordHash = await bcrypt.hash(dto.password, 12)
-  // role из запроса не берём — всегда PASSENGER
-  return repo.insertUser({ name: dto.name, email: dto.email, passwordHash })
+  try {
+    // role из запроса не берём — всегда PASSENGER
+    return await repo.insertUser({ name: dto.name, email: dto.email, passwordHash })
+  } catch (err) {
+    // Два одновременных запроса с одним email: проверку выше прошли оба,
+    // но UNIQUE в базе пропустит только первый
+    if (isPgError(err, PG_UNIQUE_VIOLATION)) throw new AppError(409, 'EMAIL_TAKEN')
+    throw err
+  }
 }
 
 export async function login(dto: LoginDto) {
-  const user = repo.findByEmail(dto.email)
+  const user = await repo.findByEmail(dto.email)
   const ok = user ? await bcrypt.compare(dto.password, user.passwordHash) : false
 
   // Одна и та же ошибка, чтобы нельзя было узнать, какие email зарегистрированы
@@ -40,8 +48,8 @@ export async function login(dto: LoginDto) {
   return user
 }
 
-export function getMe(userId: number) {
-  const user = repo.findById(userId)
+export async function getMe(userId: number) {
+  const user = await repo.findById(userId)
   if (!user) throw new AppError(401, 'UNAUTHENTICATED')
   return user
 }

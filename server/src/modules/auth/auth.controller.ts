@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express'
 import { config } from '../../config'
-import type { User } from '../../db/store'
+import type { User } from '../../db/types'
 import { TOKEN_COOKIE } from '../../middleware/authenticate'
 import * as authService from './auth.service'
 
@@ -35,7 +35,7 @@ export function logout(_req: Request, res: Response) {
   res.status(204).end()
 }
 
-export function me(req: Request, res: Response) {
-  const user = authService.getMe(req.user!.id)
+export async function me(req: Request, res: Response) {
+  const user = await authService.getMe(req.user!.id)
   res.json(authService.toPublicUser(user))
 }

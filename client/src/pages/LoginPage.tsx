@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ApiError } from '../api'
+import { useAuth } from '../auth/AuthContext'
 
 function LoginPage() {
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
+  const [sending, setSending] = useState(false)
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    setInfo('')
 
     if (!email || !password) {
       setError('Введите email и пароль')
@@ -17,8 +21,17 @@ function LoginPage() {
     }
 
     setError('')
-    // TODO: подключить POST /api/auth/login, когда будет готов бэкенд
-    setInfo('Форма заполнена верно. Вход заработает после подключения сервера.')
+    setSending(true)
+    try {
+      await login(email, password) // POST /api/auth/login
+      // Вернуть туда, куда человек хотел попасть, или на «Мои билеты»
+      const from = (location.state as { from?: string } | null)?.from ?? '/tickets'
+      navigate(from, { replace: true })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Что-то пошло не так')
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -32,6 +45,7 @@ function LoginPage() {
           <input
             id="login-email"
             type="email"
+            autoComplete="email"
             placeholder="anna@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -43,6 +57,7 @@ function LoginPage() {
           <input
             id="login-password"
             type="password"
+            autoComplete="current-password"
             placeholder="••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -50,10 +65,9 @@ function LoginPage() {
         </div>
 
         {error && <p className="alert alert--error">{error}</p>}
-        {info && <p className="alert alert--info">{info}</p>}
 
-        <button type="submit" className="btn btn--primary btn--block">
-          Войти
+        <button type="submit" className="btn btn--primary btn--block" disabled={sending}>
+          {sending ? 'Входим…' : 'Войти'}
         </button>
 
         <p className="auth__footer">

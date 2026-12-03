@@ -634,3 +634,15 @@ a {
     flex: 1;
   }
 }
+
+/* ===== Загрузка ===== */
+.page-loading {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

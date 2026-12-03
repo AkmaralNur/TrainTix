@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express'
 import jwt from 'jsonwebtoken'
 import { config } from '../config'
 import { AppError } from '../utils/AppError'
-import type { Role } from '../db/store'
+import type { Role } from '../db/types'
 
 export const TOKEN_COOKIE = 'token'
 

@@ -1125,7 +1125,7 @@ a {
   border-color: var(--color-primary);
 }
 
-.seat--disabled {
+.seat--off {
   color: #b8b1a9;
   background: repeating-linear-gradient(45deg, #f1ece6 0 4px, #e8e1d9 4px 8px);
   border-color: var(--color-border);
@@ -1277,7 +1277,392 @@ a {
 .ticket__actions {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px dashed var(--color-border);
+}
+
+/* =====================================================
+   ПУТЬ ПАССАЖИРА: поиск → рейс → проверка брони → билет
+   ===================================================== */
+
+.search-form__hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-danger);
+}
+
+.search-title {
+  margin-top: 24px;
+}
+
+/* Фильтры поиска */
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 12px;
+  margin-bottom: 20px;
+}
+
+.search-filters .form-field {
+  flex: 1 1 120px;
+}
+
+.search-filters select,
+.search-filters input[type='number'],
+.search-filters input[type='time'] {
+  height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.search-filters__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin-bottom: 16px;
+  font-size: 0.925rem;
+  cursor: pointer;
+}
+
+.search-filters__check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+
+.search-filters .btn {
+  margin-bottom: 20px;
+}
+
+/* Карточки поездов */
+.trip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.trip-card__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.trip-card__train {
+  padding: 4px 10px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--color-dark);
+  border-radius: 8px;
+}
+
+.trip-card__times {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+  min-width: 260px;
+}
+
+.trip-card__duration {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.trip-card__line {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  border-radius: 2px;
+}
+
+.trip-card__price {
+  color: var(--color-muted);
+}
+
+.trip-card__price strong {
+  font-size: 1.4rem;
+  color: var(--color-primary);
+}
+
+.trip-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--color-border);
+}
+
+.trip-card__classes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.trip-card__none {
+  color: var(--color-danger);
+}
+
+.trip-card--full {
+  opacity: 0.7;
+}
+
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Страница рейса */
+.trip-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.trip-seats {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.timeline__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Остановка: точка + линия к следующей */
+.timeline__stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  column-gap: 8px;
+  padding-bottom: 18px;
+  color: var(--color-muted);
+}
+
+.timeline__stop::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 0;
+  left: 6px;
+  border-left: 2px dashed var(--color-border);
+}
+
+.timeline__stop:last-child::before {
+  display: none;
+}
+
+.timeline__stop--ride::before {
+  border-left: 3px solid var(--color-primary);
+  left: 5px;
+}
+
+.timeline__dot {
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.timeline__stop--on {
+  color: var(--color-text);
+}
+
+.timeline__stop--on .timeline__dot {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.timeline__name {
+  font-weight: 600;
+}
+
+.timeline__time {
+  font-size: 0.85rem;
+}
+
+.timeline__mark {
+  grid-column: 2 / -1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-primary);
+}
+
+/* Вкладки вагонов */
+.carriage-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.carriage-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.carriage-tab:hover {
+  border-color: var(--color-primary);
+}
+
+.carriage-tab--active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-light);
+}
+
+.carriage-tab__free {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+/* Состояния мест для пассажира */
+.seat--taken {
+  color: #fff;
+  background: #a9a39c;
+  border-color: #a9a39c;
+}
+
+.seat--selected {
+  color: #fff;
+  background: var(--color-primary);
+  border-color: var(--color-primary-hover);
+  font-weight: 700;
+}
+
+.seat-legend--passenger {
+  margin: 12px 0 0;
+}
+
+/* Итог выбора */
+.booking-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.booking-bar p {
+  margin: 0;
+}
+
+/* Проверка брони и страница билета */
+.review,
+.ticket-page {
+  max-width: 640px;
+}
+
+.review__list,
+.ticket-full__info {
+  margin: 0 0 16px;
+}
+
+.review__list div,
+.ticket-full__info div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.review__list dt,
+.ticket-full__info dt {
+  color: var(--color-muted);
+}
+
+.review__list dd,
+.ticket-full__info dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.review__price {
+  font-size: 1.3rem;
+  color: var(--color-primary);
+}
+
+.ticket-full__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ticket-full__number {
+  margin: 0;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 1.3rem;
+}
+
+.ticket-full__route {
+  margin: 8px 0 16px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.ticket-full__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ticket__link:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .trip-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .trip-card__times {
+    min-width: 0;
+  }
+
+  .booking-bar .btn {
+    width: 100%;
+  }
 }

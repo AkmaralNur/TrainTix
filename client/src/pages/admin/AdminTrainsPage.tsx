@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api'
-import { errorText } from '../../admin/errorText'
+import { errorText } from '../../utils/errorText'
 import type { TrainListItem } from '../../admin/types'
-import { useLoad } from '../../admin/useLoad'
+import { useLoad } from '../../hooks/useLoad'
 
 function AdminTrainsPage() {
   const { data: trains, error: loadError, loading, reload } = useLoad<TrainListItem[]>('/admin/trains')

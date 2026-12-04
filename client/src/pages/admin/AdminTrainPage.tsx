@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api'
-import CarriageMap from '../../admin/CarriageMap'
-import { errorText } from '../../admin/errorText'
+import CarriageMap from '../../components/CarriageMap'
+import { errorText } from '../../utils/errorText'
 import { classText, seatsInCarriage } from '../../admin/format'
 import type { Carriage, SeatClass, TrainDetails } from '../../admin/types'
-import { useLoad } from '../../admin/useLoad'
+import { useLoad } from '../../hooks/useLoad'
 
 // Схема: только A–Z и _, проход между местами, буквы не повторяются (то же проверяет сервер)
 function layoutError(layout: string): string {
@@ -140,7 +140,7 @@ function AdminTrainPage() {
         {draftValid && (
           <div className="admin-preview">
             <p className="admin-preview__title">Предпросмотр: {seatsInCarriage({ layout, rowsCount: rows })} мест</p>
-            <CarriageMap carriage={{ carriageNo, rowsCount: rows, layout, disabledSeats: [] }} />
+            <CarriageMap carriageNo={carriageNo} rowsCount={rows} layout={layout} />
           </div>
         )}
 
@@ -162,7 +162,7 @@ function AdminTrainPage() {
         <>
           <div className="seat-legend">
             <span><i className="seat seat--sample" /> включено</span>
-            <span><i className="seat seat--sample seat--disabled" /> выключено (не продаётся)</span>
+            <span><i className="seat seat--sample seat--off" /> выключено (не продаётся)</span>
             <span>Нажмите на место, чтобы включить или выключить его</span>
           </div>
 
@@ -191,7 +191,13 @@ function AdminTrainPage() {
                     {c.isActive ? 'Выключить вагон' : 'Включить вагон'}
                   </button>
                 </div>
-                <CarriageMap carriage={{ ...c, disabledSeats }} onSeatClick={busy ? undefined : (label) => toggleSeat(c, label)} />
+                <CarriageMap
+                  carriageNo={c.carriageNo}
+                  rowsCount={c.rowsCount}
+                  layout={c.layout}
+                  seatState={(label) => (disabledSeats.includes(label) ? 'off' : 'free')}
+                  onSeatClick={busy ? undefined : (label) => toggleSeat(c, label)}
+                />
               </article>
             )
           })}

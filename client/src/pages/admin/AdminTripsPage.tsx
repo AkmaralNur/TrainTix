@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { api, ApiError } from '../../api'
-import { errorText } from '../../admin/errorText'
+import { errorText } from '../../utils/errorText'
 import { formatDate, formatTime, todayIso } from '../../admin/format'
 import type { Paged, RouteListItem, Trip, TripDetails } from '../../admin/types'
-import { useLoad } from '../../admin/useLoad'
+import { useLoad } from '../../hooks/useLoad'
 import ConfirmDialog from '../../components/ConfirmDialog'
 
 // 1 — понедельник … 7 — воскресенье (так ждёт сервер, раздел 9.6)

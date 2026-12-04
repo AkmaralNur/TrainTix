@@ -4,10 +4,11 @@ import { validationError } from '../../utils/validationError'
 import { logAction } from '../audit/audit.repository'
 import { queueTicketEmails } from '../notifications/notifications.repository'
 import * as routesRepo from '../routes/routes.repository'
+import * as stationsRepo from '../stations/stations.repository'
 import { findMissingFares } from '../routes/routes.service'
 import * as trainsRepo from '../trains/trains.repository'
 import * as repo from './trips.repository'
-import type { CancelTripDto, CreateTripsDto, ListTripsQuery, UpdateScheduleDto } from './trips.schema'
+import type { CancelTripDto, CreateTripsDto, ListTripsQuery, SearchQuery, UpdateScheduleDto } from './trips.schema'
 
 // Сегодняшняя дата в часовом поясе маршрута: 'YYYY-MM-DD'
 function todayIn(timezone: string) {
@@ -169,4 +170,108 @@ export async function cancelTrip(adminId: number, tripId: number, dto: CancelTri
     })
     return { ...(await getTripDetails(tripId, tx)), ticketsCancelled: cancelledIds.length, emailsQueued: emails }
   })
+}
+
+// ===== Для пассажира: поиск, рейс, карта мест (разделы 9.4, 10.2, 11) =====
+
+// Поиск рейсов. SQL возвращает строку на «рейс + класс», здесь собираем по одной карточке на рейс
+export async function searchTrips(q: SearchQuery) {
+  // 1. Одинаковые станции — ошибка
+  if (q.from === q.to) throw new AppError(400, 'SAME_STATIONS')
+
+  // 2. Станции существуют и включены
+  const stations = await stationsRepo.findByIds([q.from, q.to])
+  if (stations.filter((s) => s.isActive).length !== 2) throw new AppError(404, 'STATION_NOT_FOUND')
+
+  // 3–6. Рейсы + цены + свободные места + фильтры — в SQL
+  const rows = await repo.searchTrips(q)
+
+  // 7. Склеиваем строки одного рейса: список классов, цена «от», всего свободных мест
+  const cards = new Map<number, ReturnType<typeof toCard>>()
+  function toCard(r: repo.SearchRow) {
+    return {
+      tripId: r.tripId,
+      trainNumber: r.trainNumber,
+      from: { stationId: r.fromStationId, name: r.fromName, stopOrder: r.fromOrder, departureAt: r.departureAt, timezone: r.fromTimezone },
+      to: { stationId: r.toStationId, name: r.toName, stopOrder: r.toOrder, arrivalAt: r.arrivalAt, timezone: r.toTimezone },
+      durationMinutes: r.durationMin,
+      minPrice: { amount: r.price, currency: r.currency },
+      classes: [] as { seatClass: string; price: { amount: string; currency: string }; freeSeats: number }[],
+      freeSeats: 0,
+      hasSeats: false,
+    }
+  }
+  for (const r of rows) {
+    const card = cards.get(r.tripId) ?? toCard(r)
+    card.classes.push({ seatClass: r.seatClass, price: { amount: r.price, currency: r.currency }, freeSeats: r.freeSeats })
+    card.freeSeats += r.freeSeats
+    card.hasSeats = card.freeSeats > 0
+    if (Number(r.price) < Number(card.minPrice.amount)) card.minPrice = { amount: r.price, currency: r.currency }
+    cards.set(r.tripId, card)
+  }
+
+  // 8. «Только со свободными местами»
+  let items = [...cards.values()]
+  if (q.onlyAvailable) items = items.filter((c) => c.hasSeats)
+
+  // 9. Сортировка (по времени отправления — уже из SQL)
+  if (q.sort === 'price') items.sort((a, b) => Number(a.minPrice.amount) - Number(b.minPrice.amount))
+  if (q.sort === 'duration') items.sort((a, b) => a.durationMinutes - b.durationMinutes)
+
+  return { items }
+}
+
+// Участок рейса: обе остановки есть и from раньше to — иначе 400 INVALID_JOURNEY
+function checkJourney(stops: { stopOrder: number }[], from: number, to: number) {
+  const ok = from < to && stops.some((s) => s.stopOrder === from) && stops.some((s) => s.stopOrder === to)
+  if (!ok) throw new AppError(400, 'INVALID_JOURNEY')
+}
+
+// GET /api/trips/:id — рейс и его остановки (+ цены участка, если он передан)
+export async function getPublicTrip(id: number, from?: number, to?: number) {
+  const trip = await repo.findPublicTrip(id)
+  if (!trip) throw new AppError(404, 'NOT_FOUND')
+
+  const { routeId: _r, trainId: _t, ...publicTrip } = trip
+  if (from === undefined && to === undefined) return { ...publicTrip, selected: null }
+
+  checkJourney(trip.stops, from ?? -1, to ?? -1)
+  const prices = await repo.findSegmentPrices(trip.routeId, from!, to!)
+  return { ...publicTrip, selected: { from, to, prices } }
+}
+
+// GET /api/trips/:id/seats — карта мест на участке, сгруппированная по вагонам
+export async function getSeatMap(id: number, from: number, to: number) {
+  const trip = await repo.findPublicTrip(id)
+  if (!trip) throw new AppError(404, 'NOT_FOUND')
+  checkJourney(trip.stops, from, to)
+
+  const prices = await repo.findSegmentPrices(trip.routeId, from, to)
+  const rows = await repo.findSeatMap(id, trip.trainId, from, to)
+
+  const carriages: {
+    carriageNo: number
+    seatClass: string
+    price: { amount: string; currency: string } | null
+    rowsCount: number
+    layout: string
+    seats: { seatId: number; label: string; row: number; letter: string; available: boolean }[]
+  }[] = []
+  for (const r of rows) {
+    let carriage = carriages.find((c) => c.carriageNo === r.carriageNo)
+    if (!carriage) {
+      const price = prices.find((p) => p.seatClass === r.seatClass)
+      carriage = {
+        carriageNo: r.carriageNo,
+        seatClass: r.seatClass,
+        price: price ? { amount: price.amount, currency: price.currency } : null, // нет цены — класс не продаётся
+        rowsCount: r.rowsCount,
+        layout: r.layout,
+        seats: [],
+      }
+      carriages.push(carriage)
+    }
+    carriage.seats.push({ seatId: r.seatId, label: r.label, row: r.row, letter: r.letter, available: r.available && !!carriage.price })
+  }
+  return { tripId: id, from, to, carriages }
 }

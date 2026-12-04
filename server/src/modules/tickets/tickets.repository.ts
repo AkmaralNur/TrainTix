@@ -9,6 +9,11 @@ export type TicketView = Ticket & {
   serviceDate: string
   departureAt: Date
   arrivalAt: Date
+  fromTimezone: string // часовой пояс станции — чтобы показать местное время
+  toTimezone: string
+  scheduleChanged: boolean // админ менял время рейса
+  tripCancelReason: string | null // причина, если рейс отменил админ
+  cancelledBy: string | null
 }
 
 const TICKET_COLUMNS = `
@@ -39,13 +44,20 @@ const TICKET_VIEW_FROM = `
   JOIN trips t       ON t.id = k.trip_id
   JOIN trip_stops fs ON fs.trip_id = k.trip_id AND fs.stop_order = k.from_stop_order
   JOIN trip_stops ts ON ts.trip_id = k.trip_id AND ts.stop_order = k.to_stop_order
+  JOIN stations sf   ON sf.id = fs.station_id
+  JOIN stations st   ON st.id = ts.station_id
 `
 
 const VIEW_COLUMNS = `
   ${TICKET_COLUMNS},
   to_char(t.service_date, 'YYYY-MM-DD') AS "serviceDate",
   fs.departure_at AS "departureAt",
-  ts.arrival_at   AS "arrivalAt"
+  ts.arrival_at   AS "arrivalAt",
+  sf.timezone     AS "fromTimezone",
+  st.timezone     AS "toTimezone",
+  t.schedule_changed AS "scheduleChanged",
+  t.cancel_reason    AS "tripCancelReason",
+  k.cancelled_by     AS "cancelledBy"
 `
 
 export type FindByUserOptions = {

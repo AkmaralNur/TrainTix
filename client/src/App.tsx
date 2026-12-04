@@ -8,6 +8,10 @@ import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import MyTicketsPage from './pages/MyTicketsPage'
+import SearchPage from './pages/SearchPage'
+import TripPage from './pages/TripPage'
+import BookingReviewPage from './pages/BookingReviewPage'
+import TicketPage from './pages/TicketPage'
 import AccountPage from './pages/AccountPage'
 import NotFoundPage from './pages/NotFoundPage'
 import AdminHomePage from './pages/admin/AdminHomePage'
@@ -28,6 +32,26 @@ function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            {/* Поиск и выбор места — для всех, без входа (раздел 4.2) */}
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/trips/:id" element={<TripPage />} />
+            {/* Подтвердить бронь и смотреть билет — только после входа */}
+            <Route
+              path="/booking/review"
+              element={
+                <RequireAuth>
+                  <BookingReviewPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/tickets/:id"
+              element={
+                <RequireAuth>
+                  <TicketPage />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/tickets"
               element={

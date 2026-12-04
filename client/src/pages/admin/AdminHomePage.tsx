@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api'
-import { errorText } from '../../admin/errorText'
+import { errorText } from '../../utils/errorText'
 import { todayIso } from '../../admin/format'
 import type { AdminTicket, Paged, RouteListItem, Station, TrainListItem, Trip } from '../../admin/types'
 

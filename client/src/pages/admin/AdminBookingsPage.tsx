@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { classText, formatDate } from '../../admin/format'
 import type { AdminTicket, Paged, Station, TrainListItem } from '../../admin/types'
-import { useLoad } from '../../admin/useLoad'
+import { useLoad } from '../../hooks/useLoad'
 
 const PAGE_SIZE = 20
 const emptyFilters = { ticketNumber: '', email: '', status: '', trainNumber: '', stationId: '', dateFrom: '', dateTo: '' }

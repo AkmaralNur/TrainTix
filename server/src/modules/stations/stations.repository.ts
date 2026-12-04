@@ -55,3 +55,11 @@ export async function update(
   )
   return rows[0]
 }
+
+// Для всех (форма поиска): только включённые станции
+export async function findActive() {
+  const { rows } = await pool.query<Pick<Station, 'id' | 'code' | 'name' | 'city' | 'timezone'>>(
+    `SELECT id, code, name, city, timezone FROM stations WHERE is_active ORDER BY name`,
+  )
+  return rows
+}

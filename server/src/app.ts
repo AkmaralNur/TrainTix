@@ -8,7 +8,9 @@ import { errorHandler, notFound } from './middleware/errorHandler'
 import { requireRole } from './middleware/requireRole'
 import adminRoutes from './modules/admin/admin.routes'
 import authRoutes from './modules/auth/auth.routes'
+import stationsRoutes from './modules/stations/stations.routes'
 import ticketsRoutes from './modules/tickets/tickets.routes'
+import tripsRoutes from './modules/trips/trips.routes'
 
 export function createApp() {
   const app = express()
@@ -28,6 +30,8 @@ export function createApp() {
   })
 
   app.use('/api/auth', authRoutes)
+  app.use('/api/stations', stationsRoutes)
+  app.use('/api/trips', tripsRoutes)
   app.use('/api/tickets', ticketsRoutes)
   // Админка: сначала «кто ты?» (401), потом «админ ли ты?» (403) — раздел 4.3
   app.use('/api/admin', authenticate, requireRole('ADMIN'), adminRoutes)

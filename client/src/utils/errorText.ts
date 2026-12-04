@@ -1,6 +1,6 @@
 import { ApiError } from '../api'
 
-// Текст ошибки сервера для админа — с подробностями, если они есть
+// Текст ошибки сервера — с подробностями, если они есть
 export function errorText(err: unknown): string {
   if (!(err instanceof ApiError)) return 'Что-то пошло не так. Попробуйте ещё раз.'
 

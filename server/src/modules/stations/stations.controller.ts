@@ -16,3 +16,8 @@ export async function create(req: Request, res: Response) {
 export async function update(req: Request, res: Response) {
   res.json(await service.updateStation(req.user!.id, parseId(req.params.id), req.body))
 }
+
+// GET /api/stations — для всех, только включённые (форма поиска)
+export async function listActive(_req: Request, res: Response) {
+  res.json(await service.listActiveStations())
+}

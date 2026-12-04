@@ -36,3 +36,7 @@ export async function updateStation(adminId: number, id: number, dto: UpdateStat
     throw err
   }
 }
+
+export function listActiveStations() {
+  return repo.findActive()
+}

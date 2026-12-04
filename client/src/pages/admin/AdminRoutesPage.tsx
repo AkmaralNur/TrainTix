@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../api'
-import { errorText } from '../../admin/errorText'
+import { errorText } from '../../utils/errorText'
 import { formatDuration } from '../../admin/format'
 import type { RouteDetails, RouteListItem, Station, TrainListItem } from '../../admin/types'
-import { useLoad } from '../../admin/useLoad'
+import { useLoad } from '../../hooks/useLoad'
 
 function AdminRoutesPage() {
   const navigate = useNavigate()

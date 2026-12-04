@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../../api'
-import { errorText } from '../../admin/errorText'
+import { errorText } from '../../utils/errorText'
 import { timezones } from '../../admin/format'
 import type { Station } from '../../admin/types'
-import { useLoad } from '../../admin/useLoad'
+import { useLoad } from '../../hooks/useLoad'
 
 const emptyForm = { code: '', name: '', city: '', timezone: 'Europe/Prague' }
 

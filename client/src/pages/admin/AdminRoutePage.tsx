@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api'
-import { errorText } from '../../admin/errorText'
+import { errorText } from '../../utils/errorText'
 import { addMinutes, classText } from '../../admin/format'
 import type { Fare, RouteDetails, RouteStop, SeatClass, Station, TrainListItem } from '../../admin/types'
-import { useLoad } from '../../admin/useLoad'
+import { useLoad } from '../../hooks/useLoad'
 
 // После перестановки/удаления остановок номера меняются. Цены привязаны к номерам,
 // поэтому переносим их по станциям: «Prague → Brno» остаётся «Prague → Brno»

@@ -3,6 +3,8 @@ export const MESSAGES: Record<string, string> = {
   UNAUTHENTICATED: 'Войдите в аккаунт, чтобы продолжить',
   INVALID_CREDENTIALS: 'Неверный email или пароль',
   NOT_FOUND: 'Не найдено',
+  STATION_NOT_FOUND: 'Станция не найдена',
+  SAME_STATIONS: 'Станции отправления и прибытия должны быть разными',
   EMAIL_TAKEN: 'Этот email уже зарегистрирован',
   INVALID_JOURNEY: 'Этот поезд не едет между выбранными станциями в этом направлении',
   SEAT_UNAVAILABLE: 'Это место уже занято на выбранном участке. Выберите другое место',

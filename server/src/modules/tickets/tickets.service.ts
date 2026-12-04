@@ -29,14 +29,17 @@ function toTicketDto(t: TicketView, now = new Date()) {
     passengerName: t.passengerName,
     trainNumber: t.trainNumber,
     date: t.serviceDate,
-    from: { name: t.fromStationName, departureAt: t.departureAt.toISOString() },
-    to: { name: t.toStationName, arrivalAt: t.arrivalAt.toISOString() },
+    from: { name: t.fromStationName, departureAt: t.departureAt.toISOString(), timezone: t.fromTimezone },
+    to: { name: t.toStationName, arrivalAt: t.arrivalAt.toISOString(), timezone: t.toTimezone },
     seat: { carriageNo: t.carriageNo, label: t.seatLabel, seatClass: t.seatClass },
     price: { amount: t.price, currency: t.currency },
     displayStatus,
     canCancel: displayStatus === 'UPCOMING',
     createdAt: t.createdAt.toISOString(),
     cancelledAt: t.cancelledAt?.toISOString() ?? null,
+    cancelledBy: t.cancelledBy, // PASSENGER — отменил сам, ADMIN — отменили рейс
+    cancelReason: t.cancelledBy === 'ADMIN' ? t.tripCancelReason : null,
+    scheduleChanged: t.scheduleChanged, // «Расписание изменено» (раздел 10.8)
   }
 }
 

@@ -64,3 +64,37 @@ export type ListTripsQuery = z.infer<typeof listTripsQuerySchema>
 export type CreateTripsDto = z.infer<typeof createTripsSchema>
 export type UpdateScheduleDto = z.infer<typeof updateScheduleSchema>
 export type CancelTripDto = z.infer<typeof cancelTripSchema>
+
+// ===== Для пассажира (раздел 9.4) =====
+
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Время в формате 08:00')
+
+// GET /api/trips/search?from=1&to=2&date=2026-12-05&…фильтры (раздел 10.13)
+export const searchQuerySchema = z.object({
+  from: z.coerce.number().int().positive({ message: 'Выберите станцию отправления' }),
+  to: z.coerce.number().int().positive({ message: 'Выберите станцию прибытия' }),
+  date: isoDate,
+  departAfter: time.optional(),
+  departBefore: time.optional(),
+  seatClass: z.enum(['ECONOMY', 'BUSINESS']).optional(),
+  maxPrice: z.coerce.number().min(0).optional(),
+  onlyAvailable: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'), // в адресе это строка 'true'
+  sort: z.enum(['departure', 'price', 'duration']).default('departure'),
+})
+
+// GET /api/trips/:id?from=0&to=1 — участок необязателен
+export const tripQuerySchema = z.object({
+  from: z.coerce.number().int().min(0).optional(),
+  to: z.coerce.number().int().min(0).optional(),
+})
+
+// GET /api/trips/:id/seats?from=0&to=1 — участок обязателен
+export const seatsQuerySchema = z.object({
+  from: z.coerce.number().int().min(0),
+  to: z.coerce.number().int().min(0),
+})
+
+export type SearchQuery = z.infer<typeof searchQuerySchema>

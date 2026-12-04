@@ -3,7 +3,10 @@ import cookieParser from 'cookie-parser'
 import express from 'express'
 import helmet from 'helmet'
 import { checkDatabaseConnection } from './db/pool'
+import { authenticate } from './middleware/authenticate'
 import { errorHandler, notFound } from './middleware/errorHandler'
+import { requireRole } from './middleware/requireRole'
+import adminRoutes from './modules/admin/admin.routes'
 import authRoutes from './modules/auth/auth.routes'
 import ticketsRoutes from './modules/tickets/tickets.routes'
 
@@ -26,6 +29,8 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes)
   app.use('/api/tickets', ticketsRoutes)
+  // Админка: сначала «кто ты?» (401), потом «админ ли ты?» (403) — раздел 4.3
+  app.use('/api/admin', authenticate, requireRole('ADMIN'), adminRoutes)
 
   app.use('/api', notFound)
   app.use(errorHandler) // всегда последним

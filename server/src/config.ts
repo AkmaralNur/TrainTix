@@ -12,4 +12,6 @@ export const config = {
   databaseUrl: required('DATABASE_URL'),
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresInDays: 7,
+  // Адрес сайта — для ссылок в письмах
+  appUrl: process.env.APP_URL ?? 'http://localhost:5173',
 }

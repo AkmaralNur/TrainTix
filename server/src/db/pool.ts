@@ -46,6 +46,7 @@ export async function withTransaction<T>(work: (client: PoolClient) => Promise<T
 
 // Коды ошибок PostgreSQL, которые мы обрабатываем
 export const PG_UNIQUE_VIOLATION = '23505' // нарушено UNIQUE (например, email уже есть)
+export const PG_FOREIGN_KEY_VIOLATION = '23503' // ссылка на несуществующую запись
 export const PG_EXCLUSION_VIOLATION = '23P01' // нарушено EXCLUDE (место уже занято)
 
 export function isPgError(err: unknown, code: string): boolean {

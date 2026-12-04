@@ -64,7 +64,7 @@ export async function bookTicket(userId: number, dto: BookTicketDto) {
     // Всё бронирование — одна транзакция: если на любом шаге ошибка, в базе ничего не меняется
     return await withTransaction(async (tx) => {
       // 1. Рейс
-      const trip = await tripsRepo.findTripWithStops(dto.tripId, tx)
+      const trip = await tripsRepo.findTripWithStops(dto.tripId, tx, true)
       if (!trip) throw new AppError(404, 'NOT_FOUND')
       if (trip.status === 'CANCELLED') throw new AppError(409, 'TRIP_CANCELLED')
 

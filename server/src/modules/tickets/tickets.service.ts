@@ -124,6 +124,17 @@ export async function bookTicket(userId: number, dto: BookTicketDto) {
         tx,
       )
 
+      // 8. В той же транзакции: запись в журнал и письмо «Бронирование подтверждено» в очередь
+      // (разделы 15.5 и 10.11). Если что-то не сохранится — не будет ни билета, ни письма
+      await logAction(tx, {
+        userId,
+        action: 'TICKET_BOOKED',
+        entity: 'ticket',
+        entityId: id,
+        details: { tripId: trip.id, carriageNo: seat.carriageNo, seat: seat.seatLabel, from: from.stopOrder, to: to.stopOrder },
+      })
+      await queueTicketEmails(tx, 'BOOKING_CONFIRMED', [id])
+
       const ticket = await repo.findByIdForUser(id, userId, tx)
       return toTicketDto(ticket!)
     })

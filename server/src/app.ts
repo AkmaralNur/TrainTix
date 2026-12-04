@@ -3,7 +3,9 @@ import cookieParser from 'cookie-parser'
 import express from 'express'
 import helmet from 'helmet'
 import { checkDatabaseConnection } from './db/pool'
+import { config } from './config'
 import { authenticate } from './middleware/authenticate'
+import { checkOrigin } from './middleware/checkOrigin'
 import { errorHandler, notFound } from './middleware/errorHandler'
 import { requireRole } from './middleware/requireRole'
 import adminRoutes from './modules/admin/admin.routes'
@@ -15,9 +17,14 @@ import tripsRoutes from './modules/trips/trips.routes'
 export function createApp() {
   const app = express()
 
+  // В продакшене сервер стоит за прокси хостинга: настоящий IP клиента — в заголовке X-Forwarded-For.
+  // Без этого все пользователи были бы «с одного IP», и лимит входа блокировал бы всех сразу
+  if (config.isProduction) app.set('trust proxy', 1)
+
   app.use(helmet())
   app.use(express.json())
   app.use(cookieParser())
+  app.use('/api', checkOrigin) // защита от CSRF для всех адресов API
 
   // Проверка, что сервер и база живы
   app.get('/api/health', async (_req, res) => {

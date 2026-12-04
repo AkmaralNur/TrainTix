@@ -14,4 +14,9 @@ export const config = {
   jwtExpiresInDays: 7,
   // Адрес сайта — для ссылок в письмах
   appUrl: process.env.APP_URL ?? 'http://localhost:5173',
+  // С каких сайтов принимать запросы, меняющие данные (защита от CSRF). Через запятую
+  allowedOrigins: (process.env.CORS_ORIGIN ?? process.env.APP_URL ?? 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
 }

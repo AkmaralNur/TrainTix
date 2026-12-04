@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     // Запросы сайта на /api/... Vite пересылает на сервер Express (порт 3000).
     // Для браузера это один адрес, поэтому cookie с токеном работает без CORS.
-    proxy: { '/api': 'http://localhost:3000' },
+    // changeOrigin: false — Vite не подменяет заголовок Host, и сервер видит,
+    // что запрос пришёл с того же сайта (это нужно проверке Origin против CSRF)
+    proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: false } },
   },
 })

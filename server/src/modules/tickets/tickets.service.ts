@@ -1,7 +1,9 @@
 import { isPgError, PG_EXCLUSION_VIOLATION, withTransaction } from '../../db/pool'
 import { AppError } from '../../utils/AppError'
 import { generateTicketNumber } from '../../utils/ticketNumber'
+import { logAction } from '../audit/audit.repository'
 import * as usersRepo from '../auth/auth.repository'
+import { queueTicketEmails } from '../notifications/notifications.repository'
 import * as routesRepo from '../routes/routes.repository'
 import * as trainsRepo from '../trains/trains.repository'
 import * as tripsRepo from '../trips/trips.repository'
@@ -127,4 +129,28 @@ export async function bookTicket(userId: number, dto: BookTicketDto) {
     if (isPgError(err, PG_EXCLUSION_VIOLATION)) throw new AppError(409, 'SEAT_UNAVAILABLE')
     throw err
   }
+}
+
+// ===== Отмена билета пассажиром (раздел 10.5) =====
+
+export async function cancelMyTicket(userId: number, ticketId: number) {
+  return withTransaction(async (tx) => {
+    const cancelled = await repo.cancelForUser(tx, ticketId, userId)
+
+    if (!cancelled) {
+      // Ничего не отменилось — выясняем почему, чтобы вернуть понятную ошибку
+      const ticket = await repo.findByIdForUser(ticketId, userId, tx)
+      if (!ticket) throw new AppError(404, 'NOT_FOUND') // нет или чужой
+      if (ticket.status === 'CANCELLED') throw new AppError(409, 'ALREADY_CANCELLED')
+      throw new AppError(409, 'ALREADY_DEPARTED') // поезд уже ушёл со станции посадки
+    }
+
+    // В той же транзакции: запись в журнал и письмо «Билет отменён» в очередь.
+    // Место освобождается само: правило EXCLUDE учитывает только CONFIRMED билеты
+    await logAction(tx, { userId, action: 'TICKET_CANCELLED', entity: 'ticket', entityId: ticketId, details: { by: 'PASSENGER' } })
+    await queueTicketEmails(tx, 'TICKET_CANCELLED', [ticketId])
+
+    const ticket = await repo.findByIdForUser(ticketId, userId, tx)
+    return toTicketDto(ticket!)
+  })
 }

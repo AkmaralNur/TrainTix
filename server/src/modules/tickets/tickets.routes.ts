@@ -10,5 +10,6 @@ router.use(authenticate) // все адреса только для вошедш
 router.get('/', controller.listMine)
 router.get('/:id', controller.getMine)
 router.post('/', validate(bookTicketSchema), controller.book)
+router.post('/:id/cancel', controller.cancel)
 
 export default router

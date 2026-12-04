@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
+import ConfirmDialog from '../components/ConfirmDialog'
 
 type TicketStatus = 'upcoming' | 'completed' | 'cancelled'
 
@@ -14,6 +15,7 @@ type Ticket = {
   seat: { carriageNo: number; label: string; seatClass: 'ECONOMY' | 'BUSINESS' }
   price: { amount: string; currency: string }
   displayStatus: 'UPCOMING' | 'COMPLETED' | 'CANCELLED'
+  canCancel: boolean // сервер разрешает отмену: билет подтверждён и поезд ещё не ушёл
 }
 
 type TicketsResponse = { items: Ticket[]; page: number; total: number }
@@ -48,6 +50,10 @@ function MyTicketsPage() {
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0) // +1 — загрузить список заново
+  const [cancelling, setCancelling] = useState<Ticket | null>(null) // билет, который хотим отменить
+  const [cancelError, setCancelError] = useState('')
+  const [message, setMessage] = useState('')
 
   // Загружаем билеты при смене вкладки или поиска.
   // Поиск ждёт 300 мс после последней буквы, чтобы не слать запрос на каждое нажатие.
@@ -77,7 +83,21 @@ function MyTicketsPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [activeTab, query])
+  }, [activeTab, query, reloadKey])
+
+  // POST /api/tickets/:id/cancel — билет не удаляется, а получает статус «Отменён»
+  async function confirmCancel() {
+    if (!cancelling) return
+    setCancelError('')
+    try {
+      await api(`/tickets/${cancelling.id}/cancel`, { method: 'POST' })
+      setMessage(`Билет ${cancelling.ticketNumber} отменён. Он теперь во вкладке «Отменённые»`)
+      setCancelling(null)
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setCancelError(err instanceof ApiError ? err.message : 'Не удалось отменить билет')
+    }
+  }
 
   return (
     <section>
@@ -90,7 +110,10 @@ function MyTicketsPage() {
             role="tab"
             aria-selected={activeTab === tab.key}
             className={`tabs__item ${activeTab === tab.key ? 'tabs__item--active' : ''}`}
-            onClick={() => setActiveTab(tab.key)}
+            onClick={() => {
+              setActiveTab(tab.key)
+              setMessage('')
+            }}
           >
             {tab.label}
           </button>
@@ -106,6 +129,8 @@ function MyTicketsPage() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
+
+      {message && <p className="alert alert--success">{message}</p>}
 
       {error ? (
         <p className="alert alert--error">{error}</p>
@@ -151,10 +176,41 @@ function MyTicketsPage() {
                     {t.price.amount} {t.price.currency}
                   </strong>
                 </div>
+
+                {t.canCancel && (
+                  <div className="ticket__actions">
+                    <button
+                      type="button"
+                      className="btn btn--small btn--ghost-danger"
+                      onClick={() => {
+                        setCancelError('')
+                        setCancelling(t)
+                      }}
+                    >
+                      Отменить билет
+                    </button>
+                  </div>
+                )}
               </article>
             )
           })}
         </div>
+      )}
+
+      {cancelling && (
+        <ConfirmDialog
+          title={`Отменить билет ${cancelling.ticketNumber}?`}
+          confirmText="Отменить билет"
+          danger
+          onConfirm={confirmCancel}
+          onCancel={() => setCancelling(null)}
+        >
+          <p>
+            {cancelling.from.name} → {cancelling.to.name}, {formatDate(cancelling.date)}, отправление{' '}
+            {formatTime(cancelling.from.departureAt)}. Место {cancelling.seat.label} снова станет свободным.
+          </p>
+          {cancelError && <p className="alert alert--error">{cancelError}</p>}
+        </ConfirmDialog>
       )}
     </section>
   )

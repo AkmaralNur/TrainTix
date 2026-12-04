@@ -123,3 +123,22 @@ export async function insertTicket(
   )
   return rows[0].id
 }
+
+// Отмена билета пассажиром (раздел 10.5) — один безопасный запрос.
+// Отменится только СВОЙ, ПОДТВЕРЖДЁННЫЙ билет, и только ДО отправления со станции посадки.
+// Если нажать «Отменить» дважды, второй раз ничего не обновится (0 строк).
+// Билет не удаляется — остаётся в истории со статусом CANCELLED
+export async function cancelForUser(db: Db, id: number, userId: number): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE tickets k
+        SET status = 'CANCELLED', cancelled_at = now(), cancelled_by = 'PASSENGER'
+       FROM trip_stops s
+      WHERE k.id = $1
+        AND k.user_id = $2
+        AND k.status = 'CONFIRMED'
+        AND s.trip_id = k.trip_id AND s.stop_order = k.from_stop_order
+        AND s.departure_at > now()`,
+    [id, userId],
+  )
+  return (rowCount ?? 0) > 0
+}

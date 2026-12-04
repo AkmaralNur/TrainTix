@@ -8,6 +8,7 @@ export const MESSAGES: Record<string, string> = {
   SEAT_UNAVAILABLE: 'Это место уже занято на выбранном участке. Выберите другое место',
   PRICE_CHANGED: 'Цена изменилась. Проверьте новую цену и подтвердите ещё раз',
   ALREADY_DEPARTED: 'Поезд уже отправился',
+  ALREADY_CANCELLED: 'Билет уже отменён',
   TRIP_CANCELLED: 'Этот рейс отменён',
   FORBIDDEN: 'У вас нет доступа к этой странице',
   DUPLICATE: 'Такая запись уже существует',

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import { AppError } from '../../utils/AppError'
+import { parseId } from '../../utils/parseId'
 import { listTicketsQuerySchema } from './tickets.schema'
 import * as ticketsService from './tickets.service'
 
@@ -20,4 +21,9 @@ export async function getMine(req: Request, res: Response) {
 export async function book(req: Request, res: Response) {
   const ticket = await ticketsService.bookTicket(req.user!.id, req.body)
   res.status(201).json(ticket)
+}
+
+// POST /api/tickets/:id/cancel — отменить свой билет
+export async function cancel(req: Request, res: Response) {
+  res.json(await ticketsService.cancelMyTicket(req.user!.id, parseId(req.params.id)))
 }

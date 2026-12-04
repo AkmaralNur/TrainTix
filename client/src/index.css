@@ -1273,3 +1273,11 @@ a {
   color: var(--color-muted);
   font-size: 0.9rem;
 }
+
+.ticket__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--color-border);
+}

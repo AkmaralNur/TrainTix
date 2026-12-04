@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from 'react'
-import { useAdminData } from '../../admin/AdminDataContext'
-import { nextId, timezones, type Station } from '../../admin/mockData'
+import { api } from '../../api'
+import { errorText } from '../../admin/errorText'
+import { timezones } from '../../admin/format'
+import type { Station } from '../../admin/types'
+import { useLoad } from '../../admin/useLoad'
 
 const emptyForm = { code: '', name: '', city: '', timezone: 'Europe/Prague' }
 
 function AdminStationsPage() {
-  const { stations, setStations } = useAdminData()
+  const { data: stations, error: loadError, loading, reload } = useLoad<Station[]>('/admin/stations')
   const [form, setForm] = useState(emptyForm)
   const [editingId, setEditingId] = useState<number | null>(null) // null — добавляем новую
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [sending, setSending] = useState(false)
   const [query, setQuery] = useState('')
 
   function update(field: keyof typeof form, value: string) {
@@ -18,7 +22,7 @@ function AdminStationsPage() {
 
   function startEdit(s: Station) {
     setEditingId(s.id)
-    setForm({ code: s.code, name: s.name, city: s.city, timezone: s.timezone })
+    setForm({ code: s.code, name: s.name, city: s.city ?? '', timezone: s.timezone })
     setError('')
     setMessage('')
   }
@@ -29,35 +33,44 @@ function AdminStationsPage() {
     setError('')
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setMessage('')
-    const code = form.code.trim().toUpperCase()
-    const name = form.name.trim()
+    // Быстрая проверка в браузере. Главная — на сервере
+    if (!/^[A-Za-z]{2,10}$/.test(form.code.trim())) return setError('Код — от 2 до 10 латинских букв, например PRG')
+    if (!form.name.trim()) return setError('Введите название станции')
 
-    if (!/^[A-Z]{2,10}$/.test(code)) return setError('Код — от 2 до 10 латинских букв, например PRG')
-    if (!name) return setError('Введите название станции')
-    if (stations.some((s) => s.code === code && s.id !== editingId)) return setError(`Код ${code} уже занят`)
-
-    const data = { code, name, city: form.city.trim(), timezone: form.timezone }
-    if (editingId) {
-      setStations(stations.map((s) => (s.id === editingId ? { ...s, ...data } : s)))
-      setMessage(`Станция ${name} изменена`)
-    } else {
-      setStations([...stations, { id: nextId(stations), ...data, isActive: true }])
-      setMessage(`Станция ${name} добавлена`)
+    setSending(true)
+    try {
+      const body = { code: form.code.trim(), name: form.name.trim(), city: form.city.trim(), timezone: form.timezone }
+      const saved = editingId
+        ? await api<Station>(`/admin/stations/${editingId}`, { method: 'PATCH', body })
+        : await api<Station>('/admin/stations', { method: 'POST', body })
+      setMessage(`Станция ${saved.name} ${editingId ? 'изменена' : 'добавлена'}`)
+      resetForm()
+      reload()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setSending(false)
     }
-    resetForm()
   }
 
-  // Станции не удаляем, а выключаем (раздел 8.9) — старые билеты на неё ссылаются
-  function toggleActive(id: number) {
-    setStations(stations.map((s) => (s.id === id ? { ...s, isActive: !s.isActive } : s)))
+  // Станции не удаляем, а выключаем (раздел 8.9) — старые билеты на них ссылаются
+  async function toggleActive(s: Station) {
+    setMessage('')
+    setError('')
+    try {
+      await api(`/admin/stations/${s.id}`, { method: 'PATCH', body: { isActive: !s.isActive } })
+      reload()
+    } catch (err) {
+      setError(errorText(err))
+    }
   }
 
   const q = query.trim().toLowerCase()
-  const visible = stations.filter(
-    (s) => !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.city.toLowerCase().includes(q),
+  const visible = (stations ?? []).filter(
+    (s) => !q || [s.name, s.code, s.city ?? ''].some((v) => v.toLowerCase().includes(q)),
   )
 
   return (
@@ -82,7 +95,7 @@ function AdminStationsPage() {
           <div className="form-field">
             <label htmlFor="st-tz">Часовой пояс</label>
             <select id="st-tz" value={form.timezone} onChange={(e) => update('timezone', e.target.value)}>
-              {timezones.map((tz) => (
+              {[...new Set([...timezones, form.timezone])].map((tz) => (
                 <option key={tz}>{tz}</option>
               ))}
             </select>
@@ -93,7 +106,7 @@ function AdminStationsPage() {
         {message && <p className="alert alert--success">{message}</p>}
 
         <div className="admin-form__actions">
-          <button type="submit" className="btn btn--primary">
+          <button type="submit" className="btn btn--primary" disabled={sending}>
             {editingId ? 'Сохранить' : 'Добавить'}
           </button>
           {editingId && (
@@ -112,45 +125,50 @@ function AdminStationsPage() {
         <span className="admin-toolbar__count">Найдено: {visible.length}</span>
       </div>
 
-      <div className="card table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Код</th>
-              <th>Название</th>
-              <th>Город</th>
-              <th>Часовой пояс</th>
-              <th>Статус</th>
-              <th aria-label="Действия" />
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((s) => (
-              <tr key={s.id} className={s.isActive ? '' : 'table__row--off'}>
-                <td>
-                  <strong>{s.code}</strong>
-                </td>
-                <td>{s.name}</td>
-                <td>{s.city || '—'}</td>
-                <td>{s.timezone}</td>
-                <td>
-                  <span className={`badge ${s.isActive ? 'badge--upcoming' : 'badge--cancelled'}`}>
-                    {s.isActive ? 'Включена' : 'Выключена'}
-                  </span>
-                </td>
-                <td className="table__actions">
-                  <button type="button" className="btn btn--small btn--outline" onClick={() => startEdit(s)}>
-                    Изменить
-                  </button>
-                  <button type="button" className="btn btn--small btn--ghost" onClick={() => toggleActive(s.id)}>
-                    {s.isActive ? 'Выключить' : 'Включить'}
-                  </button>
-                </td>
+      {loadError && <p className="alert alert--error">{loadError}</p>}
+      {loading && !stations ? (
+        <p className="page-loading">Загрузка…</p>
+      ) : (
+        <div className="card table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Код</th>
+                <th>Название</th>
+                <th>Город</th>
+                <th>Часовой пояс</th>
+                <th>Статус</th>
+                <th aria-label="Действия" />
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {visible.map((s) => (
+                <tr key={s.id} className={s.isActive ? '' : 'table__row--off'}>
+                  <td>
+                    <strong>{s.code}</strong>
+                  </td>
+                  <td>{s.name}</td>
+                  <td>{s.city || '—'}</td>
+                  <td>{s.timezone}</td>
+                  <td>
+                    <span className={`badge ${s.isActive ? 'badge--upcoming' : 'badge--cancelled'}`}>
+                      {s.isActive ? 'Включена' : 'Выключена'}
+                    </span>
+                  </td>
+                  <td className="table__actions">
+                    <button type="button" className="btn btn--small btn--outline" onClick={() => startEdit(s)}>
+                      Изменить
+                    </button>
+                    <button type="button" className="btn btn--small btn--ghost" onClick={() => toggleActive(s)}>
+                      {s.isActive ? 'Выключить' : 'Включить'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }

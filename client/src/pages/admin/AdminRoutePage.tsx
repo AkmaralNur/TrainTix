@@ -1,24 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useAdminData } from '../../admin/AdminDataContext'
-import { addMinutes, classText, type Fare, type Route, type RouteStop, type SeatClass } from '../../admin/mockData'
+import { api } from '../../api'
+import { errorText } from '../../admin/errorText'
+import { addMinutes, classText } from '../../admin/format'
+import type { Fare, RouteDetails, RouteStop, SeatClass, Station, TrainListItem } from '../../admin/types'
+import { useLoad } from '../../admin/useLoad'
 
-// После перестановки/удаления остановок номера остановок меняются.
-// Цены привязаны к номерам, поэтому переносим их по станциям: «Prague → Brno» остаётся «Prague → Brno».
+// После перестановки/удаления остановок номера меняются. Цены привязаны к номерам,
+// поэтому переносим их по станциям: «Prague → Brno» остаётся «Prague → Brno»
 function remapFares(oldStops: RouteStop[], newStops: RouteStop[], fares: Fare[]): Fare[] {
   return fares.flatMap((f) => {
-    const from = newStops.findIndex((s) => s.stationId === oldStops[f.fromStopOrder]?.stationId)
-    const to = newStops.findIndex((s) => s.stationId === oldStops[f.toStopOrder]?.stationId)
-    return from >= 0 && to > from ? [{ ...f, fromStopOrder: from, toStopOrder: to }] : []
+    const from = newStops.findIndex((s) => s.stationId === oldStops[f.from]?.stationId)
+    const to = newStops.findIndex((s) => s.stationId === oldStops[f.to]?.stationId)
+    return from >= 0 && to > from ? [{ ...f, from, to }] : []
   })
 }
 
-// Проверка маршрута перед сохранением (раздел 8.5 — те же правила, что в базе)
-function validate(route: Route): string[] {
+// Те же правила, что проверяет сервер — чтобы показать ошибку сразу
+function validate(route: RouteDetails): string[] {
   const errors: string[] = []
   const { stops } = route
+  if (!route.name.trim()) errors.push('Введите название')
   if (stops.length < 2) errors.push('Нужно минимум 2 остановки')
-  if (new Set(stops.map((s) => s.stationId)).size !== stops.length) errors.push('Станция не может повторяться в маршруте')
 
   stops.forEach((s, i) => {
     const n = i + 1
@@ -35,27 +38,39 @@ function validate(route: Route): string[] {
   })
 
   route.fares.forEach((f) => {
-    if (!/^\d+(\.\d{1,2})?$/.test(f.price)) errors.push(`Цена «${f.price}» — число, например 19.00`)
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(f.price)) errors.push(`Цена «${f.price}» — число, например 19.00`)
   })
   return errors
 }
 
+// Остановки в том виде, в каком их ждёт сервер
+const stopsBody = (stops: RouteStop[]) =>
+  stops.map((s) => ({ stationId: s.stationId, arrivalOffsetMin: s.arrivalOffsetMin, departureOffsetMin: s.departureOffsetMin }))
+
 function AdminRoutePage() {
   const { id } = useParams()
-  const { routes, setRoutes, stations, trains } = useAdminData()
-  const original = routes.find((r) => r.id === Number(id))
+  const { data: original, setData: setOriginal, error: loadError, loading } = useLoad<RouteDetails>(`/admin/routes/${id}`)
+  const { data: stations } = useLoad<Station[]>('/admin/stations')
+  const { data: trains } = useLoad<TrainListItem[]>('/admin/trains')
 
-  // Черновик: правим копию, в общий список попадёт только по кнопке «Сохранить»
-  const [draft, setDraft] = useState<Route | null>(() => (original ? structuredClone(original) : null))
+  // Черновик: правим копию, на сервер уходит только по кнопке «Сохранить»
+  const [draft, setDraft] = useState<RouteDetails | null>(null)
   const [fareClass, setFareClass] = useState<SeatClass>('ECONOMY')
   const [newStationId, setNewStationId] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
 
-  if (!draft) {
+  // Данные пришли с сервера — делаем из них черновик
+  useEffect(() => {
+    if (original) setDraft(structuredClone(original))
+  }, [original])
+
+  if (loading && !draft) return <p className="page-loading">Загрузка…</p>
+  if (!draft || !original) {
     return (
       <div className="card empty-state">
-        <p>Маршрут не найден</p>
+        <p>{loadError || 'Маршрут не найден'}</p>
         <Link to="/admin/routes" className="btn btn--outline">
           К списку маршрутов
         </Link>
@@ -64,14 +79,24 @@ function AdminRoutePage() {
   }
 
   const route = draft
-  const stationName = (sid: number) => stations.find((s) => s.id === sid)?.name ?? '?'
+  const stationName = (sid: number) => stations?.find((s) => s.id === sid)?.name ?? `#${sid}`
 
-  function change(next: Partial<Route>) {
+  function change(next: Partial<RouteDetails>) {
     setDraft({ ...route, ...next })
     setMessage('')
   }
 
-  function setStops(stops: RouteStop[]) {
+  // После любого изменения остановок приводим крайние в порядок:
+  // у первой — нет прибытия и отправление 0, у последней — нет отправления,
+  // у промежуточной без отправления — стоянка 5 минут после прибытия
+  function setStops(changed: RouteStop[]) {
+    const last = changed.length - 1
+    const stops = changed.map((s, i) => {
+      if (i === 0) return { ...s, arrivalOffsetMin: null, departureOffsetMin: 0 }
+      if (i === last) return { ...s, departureOffsetMin: null }
+      if (s.departureOffsetMin == null && s.arrivalOffsetMin != null) return { ...s, departureOffsetMin: s.arrivalOffsetMin + 5 }
+      return s
+    })
     change({ stops, fares: remapFares(route.stops, stops, route.fares) })
   }
 
@@ -87,18 +112,10 @@ function AdminRoutePage() {
 
   function addStop() {
     if (!newStationId) return
-    const last = route.stops[route.stops.length - 1]
-    // Новая остановка — в конец. Бывшая последняя теперь не последняя: ей нужно отправление
-    const lastArrival = last?.arrivalOffsetMin ?? 0
-    const stops = route.stops.map((s, i) =>
-      i === route.stops.length - 1 && i > 0 ? { ...s, departureOffsetMin: lastArrival + 5 } : s,
-    )
-    stops.push({
-      stationId: Number(newStationId),
-      arrivalOffsetMin: last ? lastArrival + 60 : null,
-      departureOffsetMin: last ? null : 0,
-    })
-    setStops(stops)
+    // Новая остановка — через час после прибытия на бывшую последнюю.
+    // Бывшей последней setStops сам добавит отправление (стоянка 5 минут)
+    const lastArrival = route.stops[route.stops.length - 1]?.arrivalOffsetMin ?? 0
+    setStops([...route.stops, { stationId: Number(newStationId), arrivalOffsetMin: lastArrival + 60, departureOffsetMin: null }])
     setNewStationId('')
   }
 
@@ -107,22 +124,49 @@ function AdminRoutePage() {
   }
 
   const priceOf = (from: number, to: number) =>
-    route.fares.find((f) => f.fromStopOrder === from && f.toStopOrder === to && f.seatClass === fareClass)?.price ?? ''
+    route.fares.find((f) => f.from === from && f.to === to && f.seatClass === fareClass)?.price ?? ''
 
   function setPrice(from: number, to: number, price: string) {
-    const others = route.fares.filter((f) => !(f.fromStopOrder === from && f.toStopOrder === to && f.seatClass === fareClass))
-    change({ fares: price === '' ? others : [...others, { fromStopOrder: from, toStopOrder: to, seatClass: fareClass, price }] })
+    const others = route.fares.filter((f) => !(f.from === from && f.to === to && f.seatClass === fareClass))
+    change({ fares: price === '' ? others : [...others, { from, to, seatClass: fareClass, price }] })
   }
 
-  function save() {
+  // Сохранить: до трёх запросов — основное, остановки, цены. Отправляем только то, что поменялось
+  async function save() {
     const found = validate(route)
     setErrors(found)
     if (found.length) return
-    // Цены приводим к виду 19.00
-    const saved = { ...route, fares: route.fares.map((f) => ({ ...f, price: Number(f.price).toFixed(2) })) }
-    setDraft(saved)
-    setRoutes(routes.map((r) => (r.id === saved.id ? saved : r)))
-    setMessage('Маршрут сохранён')
+
+    setSaving(true)
+    try {
+      const basics = { name: route.name.trim(), trainId: route.trainId, departureTime: route.departureTime, isActive: route.isActive }
+      const basicsChanged =
+        basics.name !== original!.name ||
+        basics.trainId !== original!.trainId ||
+        basics.departureTime !== original!.departureTime ||
+        basics.isActive !== original!.isActive
+      if (basicsChanged) await api(`/admin/routes/${route.id}`, { method: 'PATCH', body: basics })
+
+      if (JSON.stringify(stopsBody(route.stops)) !== JSON.stringify(stopsBody(original!.stops))) {
+        await api(`/admin/routes/${route.id}/stops`, { method: 'PUT', body: { stops: stopsBody(route.stops) } })
+      }
+
+      const saved = await api<RouteDetails>(`/admin/routes/${route.id}/fares`, {
+        method: 'PUT',
+        body: { fares: route.fares.map(({ from, to, seatClass, price }) => ({ from, to, seatClass, price })) },
+      })
+      setOriginal(saved) // ответ сервера — новые «исходные» данные, из них же новый черновик
+      setErrors([])
+      setMessage(
+        saved.missingFares.length
+          ? `Маршрут сохранён. Не хватает цен: ${saved.missingFares.length} — без них нельзя создать рейсы`
+          : 'Маршрут сохранён',
+      )
+    } catch (err) {
+      setErrors([errorText(err)])
+    } finally {
+      setSaving(false)
+    }
   }
 
   const n = route.stops.length
@@ -148,7 +192,7 @@ function AdminRoutePage() {
           <div className="form-field">
             <label htmlFor="re-train">Поезд</label>
             <select id="re-train" value={route.trainId} onChange={(e) => change({ trainId: Number(e.target.value) })}>
-              {trains.map((t) => (
+              {(trains ?? [{ id: route.trainId, number: route.trainNumber }]).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.number}
                 </option>
@@ -156,10 +200,15 @@ function AdminRoutePage() {
             </select>
           </div>
           <div className="form-field">
-            <label htmlFor="re-time">Отправление с первой станции</label>
+            <label htmlFor="re-time">Отправление ({route.timezone})</label>
             <input id="re-time" type="time" value={route.departureTime} onChange={(e) => change({ departureTime: e.target.value })} />
           </div>
         </div>
+        <label className="admin-check">
+          <input type="checkbox" checked={route.isActive} onChange={(e) => change({ isActive: e.target.checked })} />
+          Маршрут активен (по нему можно создавать рейсы)
+        </label>
+        <p className="admin-hint">Изменения маршрута действуют только на новые рейсы. Уже созданные рейсы не меняются.</p>
       </div>
 
       {/* Остановки */}
@@ -235,7 +284,7 @@ function AdminRoutePage() {
             <label htmlFor="re-add">Добавить остановку в конец</label>
             <select id="re-add" value={newStationId} onChange={(e) => setNewStationId(e.target.value)}>
               <option value="">Выберите станцию</option>
-              {stations
+              {(stations ?? [])
                 .filter((s) => s.isActive && !usedStations.has(s.id))
                 .map((s) => (
                   <option key={s.id} value={s.id}>
@@ -310,7 +359,9 @@ function AdminRoutePage() {
             </table>
           </div>
         )}
-        <p className="admin-hint">Если цена не указана, этот участок нельзя будет купить в этом классе.</p>
+        <p className="admin-hint">
+          Цены нужны для каждого класса, который есть в поезде. Если цена не указана, рейсы по маршруту создать нельзя.
+        </p>
       </div>
 
       {errors.length > 0 && (
@@ -326,14 +377,15 @@ function AdminRoutePage() {
       {message && <p className="alert alert--success">{message}</p>}
 
       <div className="admin-form__actions">
-        <button type="button" className="btn btn--primary" onClick={save}>
-          Сохранить маршрут
+        <button type="button" className="btn btn--primary" onClick={save} disabled={saving}>
+          {saving ? 'Сохраняем…' : 'Сохранить маршрут'}
         </button>
         <button
           type="button"
           className="btn btn--outline"
+          disabled={saving}
           onClick={() => {
-            setDraft(original ? structuredClone(original) : null)
+            setDraft(structuredClone(original))
             setErrors([])
             setMessage('')
           }}

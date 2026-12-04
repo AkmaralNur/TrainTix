@@ -1,28 +1,52 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAdminData } from '../../admin/AdminDataContext'
-import { formatDuration, nextId } from '../../admin/mockData'
+import { api } from '../../api'
+import { errorText } from '../../admin/errorText'
+import { formatDuration } from '../../admin/format'
+import type { RouteDetails, RouteListItem, Station, TrainListItem } from '../../admin/types'
+import { useLoad } from '../../admin/useLoad'
 
 function AdminRoutesPage() {
-  const { routes, setRoutes, trains, stations } = useAdminData()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', trainId: String(trains[0]?.id ?? ''), departureTime: '08:00' })
+  const { data: routes, error: loadError, loading } = useLoad<RouteListItem[]>('/admin/routes')
+  const { data: trains } = useLoad<TrainListItem[]>('/admin/trains')
+  const { data: stations } = useLoad<Station[]>('/admin/stations')
+  const [form, setForm] = useState({ name: '', trainId: '', departureTime: '08:00', fromId: '', toId: '', minutes: '120' })
   const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
 
-  const stationName = (id: number) => stations.find((s) => s.id === id)?.name ?? '?'
-  const trainNumber = (id: number) => trains.find((t) => t.id === id)?.number ?? '?'
+  const activeStations = (stations ?? []).filter((s) => s.isActive)
 
-  function handleSubmit(e: FormEvent) {
+  // Новый маршрут создаётся сразу с первой и последней станцией (сервер требует минимум 2 остановки).
+  // Промежуточные остановки и цены добавляются потом в редакторе
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    const minutes = Number(form.minutes)
     if (!form.name.trim()) return setError('Введите название маршрута')
     if (!form.trainId) return setError('Выберите поезд')
+    if (!form.fromId || !form.toId) return setError('Выберите станции отправления и прибытия')
+    if (form.fromId === form.toId) return setError('Станции должны быть разными')
+    if (!Number.isInteger(minutes) || minutes < 1) return setError('Время в пути — целое число минут')
 
-    const id = nextId(routes)
-    setRoutes([
-      ...routes,
-      { id, name: form.name.trim(), trainId: Number(form.trainId), departureTime: form.departureTime, isActive: true, stops: [], fares: [] },
-    ])
-    navigate(`/admin/routes/${id}`) // сразу открываем редактор: добавить остановки и цены
+    setSending(true)
+    try {
+      const route = await api<RouteDetails>('/admin/routes', {
+        method: 'POST',
+        body: {
+          name: form.name.trim(),
+          trainId: Number(form.trainId),
+          departureTime: form.departureTime,
+          stops: [
+            { stationId: Number(form.fromId), arrivalOffsetMin: null, departureOffsetMin: 0 },
+            { stationId: Number(form.toId), arrivalOffsetMin: minutes, departureOffsetMin: null },
+          ],
+        },
+      })
+      navigate(`/admin/routes/${route.id}`) // сразу в редактор: остановки и цены
+    } catch (err) {
+      setError(errorText(err))
+      setSending(false)
+    }
   }
 
   return (
@@ -39,7 +63,8 @@ function AdminRoutesPage() {
           <div className="form-field">
             <label htmlFor="r-train">Поезд</label>
             <select id="r-train" value={form.trainId} onChange={(e) => setForm({ ...form, trainId: e.target.value })}>
-              {trains.map((t) => (
+              <option value="">Выберите</option>
+              {(trains ?? []).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.number}
                 </option>
@@ -50,50 +75,84 @@ function AdminRoutesPage() {
             <label htmlFor="r-time">Отправление</label>
             <input id="r-time" type="time" value={form.departureTime} onChange={(e) => setForm({ ...form, departureTime: e.target.value })} />
           </div>
+          <div className="form-field">
+            <label htmlFor="r-from">Откуда</label>
+            <select id="r-from" value={form.fromId} onChange={(e) => setForm({ ...form, fromId: e.target.value })}>
+              <option value="">Выберите</option>
+              {activeStations.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="r-to">Куда</label>
+            <select id="r-to" value={form.toId} onChange={(e) => setForm({ ...form, toId: e.target.value })}>
+              <option value="">Выберите</option>
+              {activeStations.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="r-min">В пути, минут</label>
+            <input id="r-min" type="number" min={1} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: e.target.value })} />
+          </div>
         </div>
         {error && <p className="alert alert--error">{error}</p>}
         <div className="admin-form__actions">
-          <button type="submit" className="btn btn--primary">
+          <button type="submit" className="btn btn--primary" disabled={sending}>
             Создать и настроить
           </button>
         </div>
       </form>
 
-      <div className="card table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Маршрут</th>
-              <th>Поезд</th>
-              <th>Отправление</th>
-              <th>Остановки</th>
-              <th>В пути</th>
-              <th aria-label="Действия" />
-            </tr>
-          </thead>
-          <tbody>
-            {routes.map((r) => {
-              const last = r.stops[r.stops.length - 1]
-              return (
-                <tr key={r.id}>
+      {loadError && <p className="alert alert--error">{loadError}</p>}
+      {loading && !routes ? (
+        <p className="page-loading">Загрузка…</p>
+      ) : (
+        <div className="card table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Маршрут</th>
+                <th>Поезд</th>
+                <th>Отправление</th>
+                <th>Остановки</th>
+                <th>В пути</th>
+                <th>Статус</th>
+                <th aria-label="Действия" />
+              </tr>
+            </thead>
+            <tbody>
+              {(routes ?? []).map((r) => (
+                <tr key={r.id} className={r.isActive ? '' : 'table__row--off'}>
                   <td>
                     <strong>{r.name}</strong>
                   </td>
-                  <td>{trainNumber(r.trainId)}</td>
+                  <td>{r.trainNumber}</td>
                   <td>{r.departureTime}</td>
-                  <td>{r.stops.length ? r.stops.map((s) => stationName(s.stationId)).join(' → ') : 'нет остановок'}</td>
-                  <td>{last?.arrivalOffsetMin != null ? formatDuration(last.arrivalOffsetMin) : '—'}</td>
+                  <td>{r.stations.length ? r.stations.join(' → ') : 'нет остановок'}</td>
+                  <td>{r.durationMin != null ? formatDuration(r.durationMin) : '—'}</td>
+                  <td>
+                    <span className={`badge ${r.isActive ? 'badge--upcoming' : 'badge--cancelled'}`}>
+                      {r.isActive ? 'Активен' : 'Выключен'}
+                    </span>
+                  </td>
                   <td className="table__actions">
                     <Link to={`/admin/routes/${r.id}`} className="btn btn--small btn--outline">
                       Остановки и цены
                     </Link>
                   </td>
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }

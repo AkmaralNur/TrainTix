@@ -25,9 +25,6 @@ function AdminLayout() {
       </aside>
 
       <div className="admin__content">
-        <p className="alert alert--info admin__demo">
-          Демо-режим: данные тестовые, изменения не сохраняются на сервере и пропадут после обновления страницы.
-        </p>
         <Outlet />
       </div>
     </div>

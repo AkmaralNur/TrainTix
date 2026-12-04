@@ -1,64 +1,55 @@
 import { useState } from 'react'
-import { useAdminData } from '../../admin/AdminDataContext'
-import { classText, formatDate, type Booking } from '../../admin/mockData'
+import { classText, formatDate } from '../../admin/format'
+import type { AdminTicket, Paged, Station, TrainListItem } from '../../admin/types'
+import { useLoad } from '../../admin/useLoad'
 
-// Выгрузка в CSV: файл создаётся прямо в браузере и сохраняется
-function downloadCsv(rows: Booking[]) {
-  const header = ['Номер', 'Пассажир', 'Email', 'Поезд', 'Дата', 'Откуда', 'Куда', 'Вагон', 'Место', 'Класс', 'Цена', 'Статус', 'Создан']
-  const lines = rows.map((b) =>
-    [b.ticketNumber, b.passengerName, b.email, b.trainNumber, b.date, b.from, b.to, b.carriageNo, b.seatLabel, classText[b.seatClass], b.price, b.status, b.createdAt],
-  )
-  // Каждое значение в кавычках, кавычки внутри удваиваем — так требует формат CSV
-  const csv = [header, ...lines].map((line) => line.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n')
-  // \uFEFF в начале — чтобы Excel правильно показал русские буквы
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `bookings-${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
-const emptyFilters = { q: '', status: '', train: '', dateFrom: '', dateTo: '' }
+const PAGE_SIZE = 20
+const emptyFilters = { ticketNumber: '', email: '', status: '', trainNumber: '', stationId: '', dateFrom: '', dateTo: '' }
 
 function AdminBookingsPage() {
-  const { bookings } = useAdminData()
   const [f, setF] = useState(emptyFilters)
+  const [page, setPage] = useState(1)
+  const { data: trains } = useLoad<TrainListItem[]>('/admin/trains')
+  const { data: stations } = useLoad<Station[]>('/admin/stations')
 
-  const trainNumbers = [...new Set(bookings.map((b) => b.trainNumber))].sort()
-  const q = f.q.trim().toLowerCase()
+  // Фильтры → параметры адреса. Пустые не отправляем (раздел 10.13)
+  const params = new URLSearchParams()
+  Object.entries(f).forEach(([k, v]) => v.trim() && params.set(k, v.trim()))
+  const filterQuery = params.toString()
+  params.set('page', String(page))
+  params.set('limit', String(PAGE_SIZE))
 
-  const visible = bookings
-    .filter(
-      (b) =>
-        (!q || [b.ticketNumber, b.passengerName, b.email].some((v) => v.toLowerCase().includes(q))) &&
-        (!f.status || b.status === f.status) &&
-        (!f.train || b.trainNumber === f.train) &&
-        (!f.dateFrom || b.date >= f.dateFrom) &&
-        (!f.dateTo || b.date <= f.dateTo),
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)) // новые сверху
+  const { data, error, loading } = useLoad<Paged<AdminTicket>>(`/admin/tickets?${params}`)
+  const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
-  const total = visible.filter((b) => b.status === 'CONFIRMED').reduce((sum, b) => sum + Number(b.price), 0)
+  // Изменился фильтр — возвращаемся на первую страницу
+  function update(field: keyof typeof emptyFilters, value: string) {
+    setF({ ...f, [field]: value })
+    setPage(1)
+  }
 
   return (
     <section>
       <div className="page-head">
         <h1 className="page-title">Бронирования</h1>
-        <button type="button" className="btn btn--outline" onClick={() => downloadCsv(visible)} disabled={!visible.length}>
+        {/* Обычная ссылка: браузер сам скачает файл, cookie со входом отправится автоматически */}
+        <a className="btn btn--outline" href={`/api/admin/tickets/export?${filterQuery}`} download>
           ⬇ Скачать CSV
-        </button>
+        </a>
       </div>
 
       <div className="card admin-filters">
-        <div className="form-field admin-filters__wide">
-          <label htmlFor="bf-q">Поиск</label>
-          <input id="bf-q" placeholder="Номер билета, имя или email" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+        <div className="form-field">
+          <label htmlFor="bf-num">Номер билета</label>
+          <input id="bf-num" placeholder="TTX-…" value={f.ticketNumber} onChange={(e) => update('ticketNumber', e.target.value)} />
+        </div>
+        <div className="form-field">
+          <label htmlFor="bf-email">Email пассажира</label>
+          <input id="bf-email" placeholder="anna@" value={f.email} onChange={(e) => update('email', e.target.value)} />
         </div>
         <div className="form-field">
           <label htmlFor="bf-status">Статус</label>
-          <select id="bf-status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+          <select id="bf-status" value={f.status} onChange={(e) => update('status', e.target.value)}>
             <option value="">Все</option>
             <option value="CONFIRMED">Подтверждён</option>
             <option value="CANCELLED">Отменён</option>
@@ -66,31 +57,51 @@ function AdminBookingsPage() {
         </div>
         <div className="form-field">
           <label htmlFor="bf-train">Поезд</label>
-          <select id="bf-train" value={f.train} onChange={(e) => setF({ ...f, train: e.target.value })}>
+          <select id="bf-train" value={f.trainNumber} onChange={(e) => update('trainNumber', e.target.value)}>
             <option value="">Все</option>
-            {trainNumbers.map((n) => (
-              <option key={n}>{n}</option>
+            {(trains ?? []).map((t) => (
+              <option key={t.id}>{t.number}</option>
+            ))}
+          </select>
+        </div>
+        <div className="form-field">
+          <label htmlFor="bf-station">Станция (посадка или выход)</label>
+          <select id="bf-station" value={f.stationId} onChange={(e) => update('stationId', e.target.value)}>
+            <option value="">Все</option>
+            {(stations ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
             ))}
           </select>
         </div>
         <div className="form-field">
           <label htmlFor="bf-from">Дата поездки с</label>
-          <input id="bf-from" type="date" value={f.dateFrom} onChange={(e) => setF({ ...f, dateFrom: e.target.value })} />
+          <input id="bf-from" type="date" value={f.dateFrom} onChange={(e) => update('dateFrom', e.target.value)} />
         </div>
         <div className="form-field">
           <label htmlFor="bf-to">по</label>
-          <input id="bf-to" type="date" value={f.dateTo} onChange={(e) => setF({ ...f, dateTo: e.target.value })} />
+          <input id="bf-to" type="date" value={f.dateTo} onChange={(e) => update('dateTo', e.target.value)} />
         </div>
-        <button type="button" className="btn btn--ghost admin-filters__reset" onClick={() => setF(emptyFilters)}>
+        <button
+          type="button"
+          className="btn btn--ghost admin-filters__reset"
+          onClick={() => {
+            setF(emptyFilters)
+            setPage(1)
+          }}
+        >
           Сбросить
         </button>
       </div>
 
-      <p className="admin-summary">
-        Найдено: {visible.length} · Сумма подтверждённых: <strong>{total.toFixed(2)} EUR</strong>
-      </p>
+      <p className="admin-summary">Найдено: {data?.total ?? 0}</p>
 
-      {visible.length === 0 ? (
+      {error ? (
+        <p className="alert alert--error">{error}</p>
+      ) : loading && !data ? (
+        <p className="page-loading">Загрузка…</p>
+      ) : data?.items.length === 0 ? (
         <div className="card empty-state">
           <div className="empty-state__icon" aria-hidden="true">🎫</div>
           <p>Ничего не найдено</p>
@@ -110,36 +121,53 @@ function AdminBookingsPage() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((b) => (
+              {(data?.items ?? []).map((b) => (
                 <tr key={b.id} className={b.status === 'CANCELLED' ? 'table__row--off' : ''}>
                   <td>
                     <strong>{b.ticketNumber}</strong>
                   </td>
                   <td>
                     {b.passengerName}
-                    <div className="table__muted">{b.email}</div>
+                    <div className="table__muted">{b.userEmail}</div>
                   </td>
                   <td>
                     {b.trainNumber}
                     <div className="table__muted">{formatDate(b.date)}</div>
                   </td>
                   <td>
-                    {b.from} → {b.to}
+                    {b.from.name} → {b.to.name}
                   </td>
                   <td>
-                    {b.carriageNo} / {b.seatLabel}
-                    <div className="table__muted">{classText[b.seatClass]}</div>
+                    {b.seat.carriageNo} / {b.seat.label}
+                    <div className="table__muted">{classText[b.seat.seatClass]}</div>
                   </td>
-                  <td>{b.price} EUR</td>
+                  <td>
+                    {b.price.amount} {b.price.currency}
+                  </td>
                   <td>
                     <span className={`badge ${b.status === 'CONFIRMED' ? 'badge--upcoming' : 'badge--cancelled'}`}>
                       {b.status === 'CONFIRMED' ? 'Подтверждён' : 'Отменён'}
                     </span>
+                    {b.cancelledBy === 'ADMIN' && <div className="table__muted">рейс отменён</div>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {pages > 1 && (
+        <div className="pager">
+          <button type="button" className="btn btn--small btn--ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            ← Назад
+          </button>
+          <span>
+            Страница {page} из {pages}
+          </span>
+          <button type="button" className="btn btn--small btn--ghost" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+            Вперёд →
+          </button>
         </div>
       )}
     </section>

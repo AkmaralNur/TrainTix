@@ -2,7 +2,6 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import RequireAuth from './auth/RequireAuth'
 import RequireAdmin from './auth/RequireAdmin'
-import { AdminDataProvider } from './admin/AdminDataContext'
 import AdminLayout from './components/AdminLayout'
 import Layout from './components/Layout'
 import HomePage from './pages/HomePage'
@@ -51,9 +50,7 @@ function App() {
               path="/admin"
               element={
                 <RequireAdmin>
-                  <AdminDataProvider>
-                    <AdminLayout />
-                  </AdminDataProvider>
+                  <AdminLayout />
                 </RequireAdmin>
               }
             >

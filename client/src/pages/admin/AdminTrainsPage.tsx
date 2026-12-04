@@ -1,32 +1,48 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { useAdminData } from '../../admin/AdminDataContext'
-import { nextId, seatsInCarriage } from '../../admin/mockData'
+import { api } from '../../api'
+import { errorText } from '../../admin/errorText'
+import type { TrainListItem } from '../../admin/types'
+import { useLoad } from '../../admin/useLoad'
 
 function AdminTrainsPage() {
-  const { trains, setTrains } = useAdminData()
+  const { data: trains, error: loadError, loading, reload } = useLoad<TrainListItem[]>('/admin/trains')
   const [number, setNumber] = useState('')
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [sending, setSending] = useState(false)
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setMessage('')
-    const num = number.trim().toUpperCase()
+    if (!/^[A-Za-z0-9-]{2,20}$/.test(number.trim())) return setError('Номер — латинские буквы и цифры, например T101')
 
-    if (!/^[A-Z0-9-]{2,20}$/.test(num)) return setError('Номер — латинские буквы и цифры, например T101')
-    if (trains.some((t) => t.number === num)) return setError(`Поезд ${num} уже есть`)
-
-    setTrains([...trains, { id: nextId(trains), number: num, name: name.trim(), isActive: true, carriages: [] }])
-    setMessage(`Поезд ${num} добавлен. Откройте его, чтобы добавить вагоны`)
-    setNumber('')
-    setName('')
-    setError('')
+    setSending(true)
+    try {
+      const train = await api<TrainListItem>('/admin/trains', { method: 'POST', body: { number: number.trim(), name: name.trim() } })
+      setMessage(`Поезд ${train.number} добавлен. Откройте его, чтобы добавить вагоны`)
+      setNumber('')
+      setName('')
+      setError('')
+      reload()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setSending(false)
+    }
   }
 
-  function toggleActive(id: number) {
-    setTrains(trains.map((t) => (t.id === id ? { ...t, isActive: !t.isActive } : t)))
+  // Выключить нельзя, если на поезд проданы будущие билеты — сервер ответит 409 со списком
+  async function toggleActive(t: TrainListItem) {
+    setMessage('')
+    setError('')
+    try {
+      await api(`/admin/trains/${t.id}`, { method: 'PATCH', body: { isActive: !t.isActive } })
+      reload()
+    } catch (err) {
+      setError(errorText(err))
+    }
   }
 
   return (
@@ -50,35 +66,37 @@ function AdminTrainsPage() {
         {message && <p className="alert alert--success">{message}</p>}
 
         <div className="admin-form__actions">
-          <button type="submit" className="btn btn--primary">
+          <button type="submit" className="btn btn--primary" disabled={sending}>
             Добавить
           </button>
         </div>
       </form>
 
-      <div className="card table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Номер</th>
-              <th>Название</th>
-              <th>Вагонов</th>
-              <th>Мест</th>
-              <th>Статус</th>
-              <th aria-label="Действия" />
-            </tr>
-          </thead>
-          <tbody>
-            {trains.map((t) => {
-              const seats = t.carriages.reduce((sum, c) => sum + seatsInCarriage(c), 0)
-              return (
+      {loadError && <p className="alert alert--error">{loadError}</p>}
+      {loading && !trains ? (
+        <p className="page-loading">Загрузка…</p>
+      ) : (
+        <div className="card table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Номер</th>
+                <th>Название</th>
+                <th>Вагонов</th>
+                <th>Мест</th>
+                <th>Статус</th>
+                <th aria-label="Действия" />
+              </tr>
+            </thead>
+            <tbody>
+              {(trains ?? []).map((t) => (
                 <tr key={t.id} className={t.isActive ? '' : 'table__row--off'}>
                   <td>
                     <strong>{t.number}</strong>
                   </td>
                   <td>{t.name || '—'}</td>
-                  <td>{t.carriages.length}</td>
-                  <td>{seats}</td>
+                  <td>{t.carriagesCount}</td>
+                  <td>{t.seatsCount}</td>
                   <td>
                     <span className={`badge ${t.isActive ? 'badge--upcoming' : 'badge--cancelled'}`}>
                       {t.isActive ? 'Работает' : 'Выключен'}
@@ -88,16 +106,16 @@ function AdminTrainsPage() {
                     <Link to={`/admin/trains/${t.id}`} className="btn btn--small btn--outline">
                       Вагоны и места
                     </Link>
-                    <button type="button" className="btn btn--small btn--ghost" onClick={() => toggleActive(t.id)}>
+                    <button type="button" className="btn btn--small btn--ghost" onClick={() => toggleActive(t)}>
                       {t.isActive ? 'Выключить' : 'Включить'}
                     </button>
                   </td>
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }

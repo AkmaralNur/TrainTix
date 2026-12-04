@@ -1,7 +1,8 @@
-import type { Carriage } from './mockData'
+import type { Carriage } from './types'
 
 type Props = {
-  carriage: Pick<Carriage, 'carriageNo' | 'rowsCount' | 'layout' | 'disabledSeats'>
+  // disabledSeats — подписи выключенных мест, например ['3C']
+  carriage: Pick<Carriage, 'carriageNo' | 'rowsCount' | 'layout'> & { disabledSeats: string[] }
   onSeatClick?: (label: string) => void // если передано — места можно включать/выключать
 }
 

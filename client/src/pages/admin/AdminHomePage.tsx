@@ -1,45 +1,63 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useAdminData } from '../../admin/AdminDataContext'
-import { seatsInCarriage } from '../../admin/mockData'
-
-const TODAY = new Date().toISOString().slice(0, 10)
+import { api } from '../../api'
+import { errorText } from '../../admin/errorText'
+import { todayIso } from '../../admin/format'
+import type { AdminTicket, Paged, RouteListItem, Station, TrainListItem, Trip } from '../../admin/types'
 
 const sections = [
   { to: '/admin/stations', icon: '🚉', title: 'Станции', text: 'Добавить станцию, изменить название, выключить' },
   { to: '/admin/trains', icon: '🚆', title: 'Поезда', text: 'Поезда, вагоны, схема мест' },
   { to: '/admin/routes', icon: '🗺️', title: 'Маршруты', text: 'Остановки, время в пути, цены' },
-  { to: '/admin/trips', icon: '📅', title: 'Рейсы', text: 'Создать рейсы на даты, отменить рейс' },
+  { to: '/admin/trips', icon: '📅', title: 'Рейсы', text: 'Создать рейсы на даты, изменить время, отменить' },
   { to: '/admin/bookings', icon: '🎫', title: 'Бронирования', text: 'Все билеты, фильтры, выгрузка в CSV' },
 ]
 
+type Stat = { label: string; value: string | number }
+
 function AdminHomePage() {
-  const { stations, trains, routes, trips, bookings } = useAdminData()
+  const [stats, setStats] = useState<Stat[] | null>(null)
+  const [error, setError] = useState('')
 
-  const seats = trains.reduce((sum, t) => sum + t.carriages.reduce((s, c) => s + seatsInCarriage(c), 0), 0)
-  const confirmed = bookings.filter((b) => b.status === 'CONFIRMED')
-  const revenue = confirmed.reduce((sum, b) => sum + Number(b.price), 0)
-
-  const stats = [
-    { label: 'Активных станций', value: stations.filter((s) => s.isActive).length },
-    { label: 'Поездов / мест', value: `${trains.length} / ${seats}` },
-    { label: 'Маршрутов', value: routes.length },
-    { label: 'Рейсов впереди', value: trips.filter((t) => t.status === 'SCHEDULED' && t.serviceDate >= TODAY).length },
-    { label: 'Билетов продано', value: confirmed.length },
-    { label: 'Выручка', value: `${revenue.toFixed(2)} EUR` },
-  ]
+  // Цифры собираем из нескольких запросов сразу (Promise.all — параллельно)
+  useEffect(() => {
+    Promise.all([
+      api<Station[]>('/admin/stations'),
+      api<TrainListItem[]>('/admin/trains'),
+      api<RouteListItem[]>('/admin/routes'),
+      api<Paged<Trip>>(`/admin/trips?status=SCHEDULED&dateFrom=${todayIso()}&limit=1`),
+      api<Paged<AdminTicket>>('/admin/tickets?status=CONFIRMED&limit=1'),
+      api<Paged<AdminTicket>>('/admin/tickets?status=CANCELLED&limit=1'),
+    ])
+      .then(([stations, trains, routes, trips, sold, cancelled]) =>
+        setStats([
+          { label: 'Активных станций', value: stations.filter((s) => s.isActive).length },
+          { label: 'Поездов / мест', value: `${trains.length} / ${trains.reduce((sum, t) => sum + t.seatsCount, 0)}` },
+          { label: 'Маршрутов', value: routes.length },
+          { label: 'Рейсов впереди', value: trips.total },
+          { label: 'Билетов продано', value: sold.total },
+          { label: 'Билетов отменено', value: cancelled.total },
+        ]),
+      )
+      .catch((err) => setError(errorText(err)))
+  }, [])
 
   return (
     <section>
       <h1 className="page-title">Обзор</h1>
 
-      <div className="stats">
-        {stats.map((s) => (
-          <div key={s.label} className="card stat">
-            <div className="stat__value">{s.value}</div>
-            <div className="stat__label">{s.label}</div>
-          </div>
-        ))}
-      </div>
+      {error && <p className="alert alert--error">{error}</p>}
+      {!stats && !error && <p className="page-loading">Загрузка…</p>}
+      {stats && (
+        <div className="stats">
+          {stats.map((s) => (
+            <div key={s.label} className="card stat">
+              <div className="stat__value">{s.value}</div>
+              <div className="stat__label">{s.label}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <h2 className="section-title">Разделы</h2>
       <div className="cards-grid">

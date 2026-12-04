@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { useAdminData } from '../../admin/AdminDataContext'
-import { formatDate, nextId, type Trip } from '../../admin/mockData'
+import { api, ApiError } from '../../api'
+import { errorText } from '../../admin/errorText'
+import { formatDate, formatTime, todayIso } from '../../admin/format'
+import type { Paged, RouteListItem, Trip, TripDetails } from '../../admin/types'
+import { useLoad } from '../../admin/useLoad'
 import ConfirmDialog from '../../components/ConfirmDialog'
 
-// Дни недели в порядке getUTCDay(): 0 — воскресенье
+// 1 — понедельник … 7 — воскресенье (так ждёт сервер, раздел 9.6)
 const weekdays = [
   { day: 1, label: 'Пн' },
   { day: 2, label: 'Вт' },
@@ -11,80 +14,139 @@ const weekdays = [
   { day: 4, label: 'Чт' },
   { day: 5, label: 'Пт' },
   { day: 6, label: 'Сб' },
-  { day: 0, label: 'Вс' },
+  { day: 7, label: 'Вс' },
 ]
 
-const TODAY = new Date().toISOString().slice(0, 10)
-
-// Все даты от from до to включительно: ['2026-12-05', '2026-12-06', ...]
-function datesBetween(from: string, to: string): string[] {
-  const result: string[] = []
-  for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
-    result.push(d.toISOString().slice(0, 10))
-  }
-  return result
-}
+// Время ISO + минуты → новое время ISO
+const shift = (iso: string | null, minutes: number) => (iso ? new Date(Date.parse(iso) + minutes * 60_000).toISOString() : null)
 
 function AdminTripsPage() {
-  const { trips, setTrips, routes, trains } = useAdminData()
-  const [form, setForm] = useState({ routeId: String(routes[0]?.id ?? ''), dateFrom: TODAY, dateTo: TODAY, days: [1, 2, 3, 4, 5, 6, 0] })
+  const { data: routes } = useLoad<RouteListItem[]>('/admin/routes')
+  const [filter, setFilter] = useState({ routeId: '', status: '', dateFrom: todayIso() })
+
+  // Фильтры уходят на сервер в адресе: /admin/trips?routeId=1&status=SCHEDULED&dateFrom=…
+  const params = new URLSearchParams({ limit: '100' })
+  Object.entries(filter).forEach(([k, v]) => v && params.set(k, v))
+  const { data: trips, error: loadError, loading, reload } = useLoad<Paged<Trip>>(`/admin/trips?${params}`)
+
+  const [form, setForm] = useState({ routeId: '', dateFrom: todayIso(), dateTo: todayIso(), days: [1, 2, 3, 4, 5, 6, 7] })
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [filter, setFilter] = useState({ routeId: '', status: '', from: '' })
-  const [cancelling, setCancelling] = useState<Trip | null>(null) // рейс, который хотим отменить
+  const [sending, setSending] = useState(false)
+
+  // Отмена рейса
+  const [cancelling, setCancelling] = useState<Trip | null>(null)
   const [reason, setReason] = useState('')
 
-  const routeOf = (id: number) => routes.find((r) => r.id === id)
-  const trainOf = (routeId: number) => trains.find((t) => t.id === routeOf(routeId)?.trainId)
+  // Задержка рейса: сдвинуть время, начиная с выбранной остановки
+  const [delaying, setDelaying] = useState<TripDetails | null>(null)
+  const [delay, setDelay] = useState({ fromStop: 0, minutes: '15' })
+  const [needConfirm, setNeedConfirm] = useState(0) // сколько билетов затронуто (если сервер попросил подтвердить)
+  const [dialogError, setDialogError] = useState('')
 
   function toggleDay(day: number) {
     setForm({ ...form, days: form.days.includes(day) ? form.days.filter((d) => d !== day) : [...form.days, day] })
   }
 
-  // Создать рейсы на каждый подходящий день. Даты, где рейс уже есть, пропускаем (UNIQUE route_id + date)
-  function handleCreate(e: FormEvent) {
+  // POST /api/admin/trips — рейсы на каждый подходящий день; уже существующие даты сервер пропустит
+  async function handleCreate(e: FormEvent) {
     e.preventDefault()
     setMessage('')
-    const routeId = Number(form.routeId)
-    if (!routeId) return setError('Выберите маршрут')
-    if (form.dateFrom < TODAY) return setError('Нельзя создавать рейсы в прошлом')
+    if (!form.routeId) return setError('Выберите маршрут')
     if (form.dateTo < form.dateFrom) return setError('Дата «по» раньше даты «с»')
     if (form.days.length === 0) return setError('Выберите хотя бы один день недели')
 
-    const dates = datesBetween(form.dateFrom, form.dateTo)
-    if (dates.length > 366) return setError('Не больше года за один раз')
-
-    const wanted = dates.filter((d) => form.days.includes(new Date(`${d}T00:00:00Z`).getUTCDay()))
-    const existing = new Set(trips.filter((t) => t.routeId === routeId).map((t) => t.serviceDate))
-    const fresh = wanted.filter((d) => !existing.has(d))
-
-    let id = nextId(trips)
-    const created: Trip[] = fresh.map((serviceDate) => ({ id: id++, routeId, serviceDate, status: 'SCHEDULED', cancelReason: null, soldSeats: 0 }))
-    setTrips([...trips, ...created])
-    setError('')
-    setMessage(`Создано рейсов: ${created.length}. Пропущено (уже были): ${wanted.length - fresh.length}`)
+    setSending(true)
+    try {
+      const result = await api<{ created: number; skipped: number }>('/admin/trips', {
+        method: 'POST',
+        body: { routeId: Number(form.routeId), dateFrom: form.dateFrom, dateTo: form.dateTo, weekdays: form.days },
+      })
+      setError('')
+      setMessage(`Создано рейсов: ${result.created}. Пропущено (уже были): ${result.skipped}`)
+      reload()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setSending(false)
+    }
   }
 
-  function confirmCancel() {
+  // POST /api/admin/trips/:id/cancel. Окно подтверждения уже показало число билетов → confirm: true
+  async function confirmCancel() {
     if (!cancelling) return
-    setTrips(trips.map((t) => (t.id === cancelling.id ? { ...t, status: 'CANCELLED', cancelReason: reason.trim() } : t)))
-    setMessage(
-      cancelling.soldSeats
-        ? `Рейс отменён. ${cancelling.soldSeats} пассажирам ушло бы письмо об отмене`
-        : 'Рейс отменён',
-    )
-    setCancelling(null)
-    setReason('')
+    setDialogError('')
+    try {
+      const result = await api<{ ticketsCancelled: number; emailsQueued: number }>(`/admin/trips/${cancelling.id}/cancel`, {
+        method: 'POST',
+        body: { reason: reason.trim(), confirm: true },
+      })
+      setMessage(
+        result.ticketsCancelled
+          ? `Рейс отменён. Отменено билетов: ${result.ticketsCancelled}, писем в очереди: ${result.emailsQueued}`
+          : 'Рейс отменён',
+      )
+      closeDialogs()
+      reload()
+    } catch (err) {
+      setDialogError(errorText(err))
+    }
   }
 
-  const visible = trips
-    .filter(
-      (t) =>
-        (!filter.routeId || t.routeId === Number(filter.routeId)) &&
-        (!filter.status || t.status === filter.status) &&
-        (!filter.from || t.serviceDate >= filter.from),
-    )
-    .sort((a, b) => a.serviceDate.localeCompare(b.serviceDate))
+  async function openDelay(t: Trip) {
+    setMessage('')
+    setError('')
+    try {
+      setDelaying(await api<TripDetails>(`/admin/trips/${t.id}`)) // нужны остановки рейса
+      setDelay({ fromStop: 0, minutes: '15' })
+    } catch (err) {
+      setError(errorText(err))
+    }
+  }
+
+  // PATCH /api/admin/trips/:id/schedule. Если есть билеты, сервер сначала ответит 409 —
+  // показываем, сколько пассажиров затронуто, и повторяем с confirm: true
+  async function confirmDelay() {
+    if (!delaying) return
+    const minutes = Number(delay.minutes)
+    if (!Number.isInteger(minutes) || minutes === 0) return setDialogError('Минуты — целое число, не 0 (можно отрицательное)')
+    setDialogError('')
+
+    const stops = delaying.stops
+      .filter((s) => s.stopOrder >= delay.fromStop)
+      .map((s) => ({
+        stopOrder: s.stopOrder,
+        // На первой из сдвигаемых остановок прибытие оставляем, если сдвиг начинается со стоянки
+        arrivalAt: s.stopOrder === delay.fromStop ? s.arrivalAt : shift(s.arrivalAt, minutes),
+        departureAt: shift(s.departureAt, minutes),
+      }))
+    try {
+      const result = await api<{ emailsQueued: number }>(`/admin/trips/${delaying.id}/schedule`, {
+        method: 'PATCH',
+        body: { stops, confirm: needConfirm > 0 },
+      })
+      setMessage(`Время рейса изменено. Писем пассажирам в очереди: ${result.emailsQueued}`)
+      closeDialogs()
+      reload()
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'HAS_CONFIRMED_TICKETS') {
+        setNeedConfirm((err.details as { count: number }).count)
+      } else {
+        setDialogError(errorText(err))
+      }
+    }
+  }
+
+  function closeDialogs() {
+    setCancelling(null)
+    setDelaying(null)
+    setReason('')
+    setNeedConfirm(0)
+    setDialogError('')
+  }
+
+  const now = Date.now()
+  const delayStops = delaying?.stops.filter((s) => s.departureAt) ?? []
 
   return (
     <section>
@@ -96,7 +158,8 @@ function AdminTripsPage() {
           <div className="form-field">
             <label htmlFor="tp-route">Маршрут</label>
             <select id="tp-route" value={form.routeId} onChange={(e) => setForm({ ...form, routeId: e.target.value })}>
-              {routes.map((r) => (
+              <option value="">Выберите</option>
+              {(routes ?? []).filter((r) => r.isActive).map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name} ({r.departureTime})
                 </option>
@@ -105,7 +168,7 @@ function AdminTripsPage() {
           </div>
           <div className="form-field">
             <label htmlFor="tp-from">С</label>
-            <input id="tp-from" type="date" min={TODAY} value={form.dateFrom} onChange={(e) => setForm({ ...form, dateFrom: e.target.value })} />
+            <input id="tp-from" type="date" min={todayIso()} value={form.dateFrom} onChange={(e) => setForm({ ...form, dateFrom: e.target.value })} />
           </div>
           <div className="form-field">
             <label htmlFor="tp-to">По</label>
@@ -126,7 +189,7 @@ function AdminTripsPage() {
         {error && <p className="alert alert--error">{error}</p>}
         {message && <p className="alert alert--success">{message}</p>}
         <div className="admin-form__actions">
-          <button type="submit" className="btn btn--primary">
+          <button type="submit" className="btn btn--primary" disabled={sending}>
             Создать рейсы
           </button>
         </div>
@@ -137,7 +200,7 @@ function AdminTripsPage() {
           <label htmlFor="tf-route">Маршрут</label>
           <select id="tf-route" value={filter.routeId} onChange={(e) => setFilter({ ...filter, routeId: e.target.value })}>
             <option value="">Все</option>
-            {routes.map((r) => (
+            {(routes ?? []).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
               </option>
@@ -154,61 +217,80 @@ function AdminTripsPage() {
         </div>
         <div className="form-field">
           <label htmlFor="tf-from">Начиная с даты</label>
-          <input id="tf-from" type="date" value={filter.from} onChange={(e) => setFilter({ ...filter, from: e.target.value })} />
+          <input id="tf-from" type="date" value={filter.dateFrom} onChange={(e) => setFilter({ ...filter, dateFrom: e.target.value })} />
         </div>
-        <span className="admin-toolbar__count">Найдено: {visible.length}</span>
+        <span className="admin-toolbar__count">
+          Найдено: {trips?.total ?? 0}
+          {trips && trips.total > trips.items.length && ` (показаны первые ${trips.items.length})`}
+        </span>
       </div>
 
-      <div className="card table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Дата</th>
-              <th>Маршрут</th>
-              <th>Поезд</th>
-              <th>Отправление</th>
-              <th>Продано</th>
-              <th>Статус</th>
-              <th aria-label="Действия" />
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((t) => {
-              const route = routeOf(t.routeId)
-              const past = t.serviceDate < TODAY
-              return (
-                <tr key={t.id} className={t.status === 'CANCELLED' ? 'table__row--off' : ''}>
-                  <td>
-                    <strong>{formatDate(t.serviceDate)}</strong>
-                  </td>
-                  <td>{route?.name}</td>
-                  <td>{trainOf(t.routeId)?.number}</td>
-                  <td>{route?.departureTime ?? '—'}</td>
-                  <td>{t.soldSeats}</td>
-                  <td>
-                    {t.status === 'CANCELLED' ? (
-                      <span className="badge badge--cancelled" title={t.cancelReason ?? ''}>
-                        Отменён{t.cancelReason ? `: ${t.cancelReason}` : ''}
-                      </span>
-                    ) : past ? (
-                      <span className="badge badge--completed">Прошёл</span>
-                    ) : (
-                      <span className="badge badge--upcoming">По расписанию</span>
-                    )}
-                  </td>
-                  <td className="table__actions">
-                    {t.status === 'SCHEDULED' && !past && (
-                      <button type="button" className="btn btn--small btn--ghost-danger" onClick={() => setCancelling(t)}>
-                        Отменить
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      {loadError && <p className="alert alert--error">{loadError}</p>}
+      {loading && !trips ? (
+        <p className="page-loading">Загрузка…</p>
+      ) : trips?.items.length === 0 ? (
+        <div className="card empty-state">
+          <p>Рейсов нет</p>
+        </div>
+      ) : (
+        <div className="card table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Маршрут</th>
+                <th>Поезд</th>
+                <th>Время</th>
+                <th>Продано</th>
+                <th>Статус</th>
+                <th aria-label="Действия" />
+              </tr>
+            </thead>
+            <tbody>
+              {(trips?.items ?? []).map((t) => {
+                const departed = t.departureAt ? Date.parse(t.departureAt) <= now : false
+                return (
+                  <tr key={t.id} className={t.status === 'CANCELLED' ? 'table__row--off' : ''}>
+                    <td>
+                      <strong>{formatDate(t.serviceDate)}</strong>
+                    </td>
+                    <td>{t.routeName}</td>
+                    <td>{t.trainNumber}</td>
+                    <td>
+                      {formatTime(t.departureAt, t.timezone)} → {formatTime(t.arrivalAt, t.timezone)}
+                      {t.scheduleChanged && <div className="table__muted">время изменено</div>}
+                    </td>
+                    <td>{t.soldSeats}</td>
+                    <td>
+                      {t.status === 'CANCELLED' ? (
+                        <span className="badge badge--cancelled" title={t.cancelReason ?? ''}>
+                          Отменён{t.cancelReason ? `: ${t.cancelReason}` : ''}
+                        </span>
+                      ) : departed ? (
+                        <span className="badge badge--completed">Ушёл</span>
+                      ) : (
+                        <span className="badge badge--upcoming">По расписанию</span>
+                      )}
+                    </td>
+                    <td className="table__actions">
+                      {t.status === 'SCHEDULED' && !departed && (
+                        <>
+                          <button type="button" className="btn btn--small btn--ghost" onClick={() => openDelay(t)} title="Изменить время рейса">
+                            Время
+                          </button>
+                          <button type="button" className="btn btn--small btn--ghost-danger" onClick={() => setCancelling(t)}>
+                            Отменить
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {cancelling && (
         <ConfirmDialog
@@ -217,19 +299,49 @@ function AdminTripsPage() {
           danger
           confirmDisabled={!reason.trim()}
           onConfirm={confirmCancel}
-          onCancel={() => {
-            setCancelling(null)
-            setReason('')
-          }}
+          onCancel={closeDialogs}
         >
           <p>
-            {routeOf(cancelling.routeId)?.name}. Продано билетов: <strong>{cancelling.soldSeats}</strong>. Все они будут отменены,
-            пассажиры получат письмо.
+            {cancelling.routeName}. Продано билетов: <strong>{cancelling.soldSeats}</strong>.
+            {cancelling.soldSeats > 0 && ' Все они будут отменены, пассажиры получат письмо.'}
           </p>
           <div className="form-field">
             <label htmlFor="cancel-reason">Причина (увидят пассажиры)</label>
             <input id="cancel-reason" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ремонт путей" />
           </div>
+          {dialogError && <p className="alert alert--error">{dialogError}</p>}
+        </ConfirmDialog>
+      )}
+
+      {delaying && (
+        <ConfirmDialog
+          title={`Изменить время рейса ${formatDate(delaying.serviceDate)}`}
+          confirmText={needConfirm ? `Да, изменить (${needConfirm} бил.)` : 'Изменить'}
+          danger={needConfirm > 0}
+          onConfirm={confirmDelay}
+          onCancel={closeDialogs}
+        >
+          <p className="admin-hint">Сдвинуть время, начиная с выбранной станции. Плюс — задержка, минус — раньше.</p>
+          <div className="form-field">
+            <label htmlFor="delay-stop">Начиная с отправления из</label>
+            <select id="delay-stop" value={delay.fromStop} onChange={(e) => { setDelay({ ...delay, fromStop: Number(e.target.value) }); setNeedConfirm(0) }}>
+              {delayStops.map((s) => (
+                <option key={s.stopOrder} value={s.stopOrder}>
+                  {s.stationName} ({formatTime(s.departureAt, delaying.timezone)})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="delay-min">На сколько минут</label>
+            <input id="delay-min" type="number" value={delay.minutes} onChange={(e) => { setDelay({ ...delay, minutes: e.target.value }); setNeedConfirm(0) }} />
+          </div>
+          {needConfirm > 0 && (
+            <p className="alert alert--error">
+              На этот рейс продано билетов: {needConfirm}. Пассажиры, у которых изменится время, получат письмо. Подтвердите изменение.
+            </p>
+          )}
+          {dialogError && <p className="alert alert--error">{dialogError}</p>}
         </ConfirmDialog>
       )}
     </section>

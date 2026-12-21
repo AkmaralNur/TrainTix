@@ -58,7 +58,7 @@ function AdminTrainsPage() {
           </div>
           <div className="form-field admin-form__wide">
             <label htmlFor="tr-name">Название (необязательно)</label>
-            <input id="tr-name" placeholder="Prague – Ostrava" value={name} onChange={(e) => setName(e.target.value)} />
+            <input id="tr-name" placeholder="Бишкек – Балыкчы" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         </div>
 

@@ -5,7 +5,7 @@ import { timezones } from '../../admin/format'
 import type { Station } from '../../admin/types'
 import { useLoad } from '../../hooks/useLoad'
 
-const emptyForm = { code: '', name: '', city: '', timezone: 'Europe/Prague' }
+const emptyForm = { code: '', name: '', city: '', timezone: 'Asia/Bishkek' }
 
 function AdminStationsPage() {
   const { data: stations, error: loadError, loading, reload } = useLoad<Station[]>('/admin/stations')
@@ -86,7 +86,7 @@ function AdminStationsPage() {
           </div>
           <div className="form-field">
             <label htmlFor="st-name">Название</label>
-            <input id="st-name" placeholder="Prague" value={form.name} onChange={(e) => update('name', e.target.value)} />
+            <input id="st-name" placeholder="Бишкек-2" value={form.name} onChange={(e) => update('name', e.target.value)} />
           </div>
           <div className="form-field">
             <label htmlFor="st-city">Город</label>

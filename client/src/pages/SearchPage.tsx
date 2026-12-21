@@ -74,7 +74,7 @@ function SearchPage() {
           </select>
         </div>
         <div className="form-field">
-          <label htmlFor="f-price">Цена до, EUR</label>
+          <label htmlFor="f-price">Цена до, сом</label>
           <input id="f-price" type="number" min={0} step="0.01" value={params.get('maxPrice') ?? ''} onChange={(e) => setFilter('maxPrice', e.target.value)} />
         </div>
         <div className="form-field">

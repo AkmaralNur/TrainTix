@@ -12,7 +12,7 @@ const timezone = z.string().refine(
       return false
     }
   },
-  { message: 'Неизвестный часовой пояс, пример: Europe/Prague' },
+  { message: 'Неизвестный часовой пояс, пример: Asia/Bishkek' },
 )
 
 // Остановки маршрута. Порядок в массиве = stop_order (0, 1, 2…).
@@ -81,7 +81,7 @@ export const updateStopsSchema = z.object({ stops: stopsSchema })
 
 // PUT /api/admin/routes/:id/fares
 export const setFaresSchema = z.object({
-  currency: z.string().length(3).toUpperCase().default('EUR'),
+  currency: z.string().length(3).toUpperCase().default('KGS'),
   fares: z
     .array(
       z.object({

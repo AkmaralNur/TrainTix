@@ -7,7 +7,7 @@ import type { Fare, RouteDetails, RouteStop, SeatClass, Station, TrainListItem }
 import { useLoad } from '../../hooks/useLoad'
 
 // После перестановки/удаления остановок номера меняются. Цены привязаны к номерам,
-// поэтому переносим их по станциям: «Prague → Brno» остаётся «Prague → Brno»
+// поэтому переносим их по станциям: «Бишкек → Токмок» остаётся «Бишкек → Токмок»
 function remapFares(oldStops: RouteStop[], newStops: RouteStop[], fares: Fare[]): Fare[] {
   return fares.flatMap((f) => {
     const from = newStops.findIndex((s) => s.stationId === oldStops[f.from]?.stationId)
@@ -301,7 +301,7 @@ function AdminRoutePage() {
 
       {/* Цены */}
       <div className="card admin-form">
-        <h2 className="admin-form__title">Цены, EUR</h2>
+        <h2 className="admin-form__title">Цены, сом (KGS)</h2>
         <div className="tabs" role="tablist">
           {(['ECONOMY', 'BUSINESS'] as const).map((cls) => (
             <button

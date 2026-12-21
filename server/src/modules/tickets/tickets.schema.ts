@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// GET /api/tickets?status=upcoming&q=Prague&page=1&limit=20
+// GET /api/tickets?status=upcoming&q=Bishkek&page=1&limit=20
 export const listTicketsQuerySchema = z.object({
   status: z.enum(['upcoming', 'completed', 'cancelled']).optional(),
   q: z.string().trim().max(100).optional(),

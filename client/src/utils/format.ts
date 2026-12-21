@@ -5,7 +5,7 @@ export type SeatClass = 'ECONOMY' | 'BUSINESS'
 export const classText: Record<SeatClass, string> = { ECONOMY: 'Эконом', BUSINESS: 'Бизнес' }
 
 // Время 'HH:MM' по часовому поясу станции (раздел 17.7: «по местному времени станции»)
-export function formatTime(iso: string | null, timezone = 'Europe/Prague') {
+export function formatTime(iso: string | null, timezone = 'Asia/Bishkek') {
   if (!iso) return '—'
   return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: timezone })
 }

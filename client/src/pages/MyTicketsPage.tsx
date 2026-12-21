@@ -100,7 +100,7 @@ function MyTicketsPage() {
         <label htmlFor="ticket-search">Поиск по номеру или станции</label>
         <input
           id="ticket-search"
-          placeholder="Например, TTX-7F3K или Prague"
+          placeholder="Например, TTX-7F3K или Бишкек"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

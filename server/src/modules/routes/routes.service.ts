@@ -82,7 +82,7 @@ export async function updateRoute(adminId: number, id: number, dto: UpdateRouteD
 }
 
 // Заменить остановки. Цены привязаны к номерам остановок, поэтому переносим их по станциям:
-// цена «Prague → Brno» остаётся у «Prague → Brno», даже если номера поменялись.
+// цена «Бишкек → Токмок» остаётся у «Бишкек → Токмок», даже если номера поменялись.
 // Цены участков, которых больше нет, удаляются. Старые рейсы не меняются.
 export async function updateStops(adminId: number, id: number, stops: RouteStopDto[]) {
   return withTransaction(async (tx) => {
@@ -100,7 +100,7 @@ export async function updateStops(adminId: number, id: number, stops: RouteStopD
     })
 
     await repo.replaceStops(tx, id, stops)
-    await repo.replaceFares(tx, id, keptFares, oldFares[0]?.currency ?? 'EUR')
+    await repo.replaceFares(tx, id, keptFares, oldFares[0]?.currency ?? 'KGS')
     await logAction(tx, {
       userId: adminId,
       action: 'ROUTE_UPDATED',

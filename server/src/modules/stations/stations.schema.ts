@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// Часовой пояс должен быть настоящим (Europe/Prague), иначе база не сможет посчитать время
+// Часовой пояс должен быть настоящим (Asia/Bishkek), иначе база не сможет посчитать время
 const timezone = z.string().refine(
   (tz) => {
     try {
@@ -10,7 +10,7 @@ const timezone = z.string().refine(
       return false
     }
   },
-  { message: 'Неизвестный часовой пояс, пример: Europe/Prague' },
+  { message: 'Неизвестный часовой пояс, пример: Asia/Bishkek' },
 )
 
 // POST /api/admin/stations
@@ -22,7 +22,7 @@ export const createStationSchema = z.object({
     .regex(/^[A-Z]{2,10}$/, 'Код — от 2 до 10 латинских букв, например PRG'),
   name: z.string().trim().min(1, 'Введите название').max(100),
   city: z.string().trim().max(100).optional(),
-  timezone: timezone.default('Europe/Prague'),
+  timezone: timezone.default('Asia/Bishkek'),
 })
 
 // PATCH /api/admin/stations/:id — любые поля + isActive

@@ -1,7 +1,7 @@
 // Общие помощники — из utils/format, здесь только то, что нужно админке
 export { classText, formatDate, formatDuration, formatTime, todayIso } from '../utils/format'
 
-export const timezones = ['Europe/Prague', 'Europe/Vienna', 'Europe/Bratislava', 'Europe/Berlin', 'Europe/Warsaw']
+export const timezones = ['Asia/Bishkek']
 
 // Сколько мест в вагоне: буквы схемы (без _) × ряды
 export function seatsInCarriage(c: { layout: string; rowsCount: number }) {

@@ -58,7 +58,7 @@ function AdminRoutesPage() {
         <div className="admin-form__grid">
           <div className="form-field admin-form__wide">
             <label htmlFor="r-name">Название</label>
-            <input id="r-name" placeholder="Prague – Ostrava" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <input id="r-name" placeholder="Бишкек – Балыкчы" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div className="form-field">
             <label htmlFor="r-train">Поезд</label>

@@ -25,7 +25,7 @@ CREATE TABLE stations (
   code      VARCHAR(10)  NOT NULL UNIQUE,
   name      VARCHAR(100) NOT NULL,
   city      VARCHAR(100),
-  timezone  VARCHAR(50)  NOT NULL DEFAULT 'Europe/Prague',
+  timezone  VARCHAR(50)  NOT NULL DEFAULT 'Asia/Bishkek',
   is_active BOOLEAN      NOT NULL DEFAULT true
 );
 
@@ -64,7 +64,7 @@ CREATE TABLE routes (
   train_id       BIGINT NOT NULL REFERENCES trains(id),
   name           VARCHAR(150) NOT NULL,
   departure_time TIME NOT NULL,
-  timezone       VARCHAR(50) NOT NULL DEFAULT 'Europe/Prague',
+  timezone       VARCHAR(50) NOT NULL DEFAULT 'Asia/Bishkek',
   is_active      BOOLEAN NOT NULL DEFAULT true
 );
 
@@ -88,7 +88,7 @@ CREATE TABLE fares (
   to_stop_order   SMALLINT NOT NULL,
   seat_class      seat_class NOT NULL DEFAULT 'ECONOMY',
   price           NUMERIC(10,2) NOT NULL CHECK (price >= 0),
-  currency        CHAR(3) NOT NULL DEFAULT 'EUR',
+  currency        CHAR(3) NOT NULL DEFAULT 'KGS',
   CHECK (from_stop_order < to_stop_order),
   UNIQUE (route_id, from_stop_order, to_stop_order, seat_class)
 );

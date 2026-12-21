@@ -1,4 +1,5 @@
-// Демо-данные по Кыргызстану: станции, поезда с вагонами, маршруты с ценами и рейсы.
+// Демо-данные: железная дорога Кыргызстана и международные поезда в Казахстан и Узбекистан.
+// Станции, поезда с вагонами, маршруты с ценами и рейсы.
 //
 //   npm run db:seed
 //
@@ -11,30 +12,53 @@ import * as routesRepo from '../modules/routes/routes.repository'
 import * as tripsRepo from '../modules/trips/trips.repository'
 import type { SeatClass } from './types'
 
-const TIMEZONE = 'Asia/Bishkek'
+const KG = 'Asia/Bishkek' // Кыргызстан, UTC+6
+const KZ = 'Asia/Almaty' // Казахстан, UTC+5 (с 2024 года вся страна в одном поясе)
+const UZ = 'Asia/Tashkent' // Узбекистан, UTC+5
 const CURRENCY = 'KGS'
 const DAYS_AHEAD = 30 // на сколько дней вперёд создавать рейсы
 
 // ===== Станции =====
-// Северная ветка: Бишкек — Иссык-Куль, западная: Бишкек — Кара-Балта.
-// Джалал-Абад и Ош — южная сеть, с северной напрямую не связана (поезда идут через Узбекистан),
-// поэтому маршрутов к ним нет: станции есть, чтобы админ мог сам их использовать.
+// Время на сайте показывается по часовому поясу станции: в Алматы и Ташкенте на час меньше, чем в Бишкеке.
 const stations = [
-  { code: 'BSK1', name: 'Бишкек-1', city: 'Бишкек' },
-  { code: 'BSK2', name: 'Бишкек-2', city: 'Бишкек' },
-  { code: 'ALMD', name: 'Аламедин', city: 'Бишкек' },
-  { code: 'KANT', name: 'Кант', city: 'Кант' },
-  { code: 'TKMK', name: 'Токмок', city: 'Токмок' },
-  { code: 'BYST', name: 'Быстровка', city: 'Кемин' },
-  { code: 'BLKC', name: 'Балыкчы', city: 'Балыкчы' },
-  { code: 'BLVD', name: 'Беловодское', city: 'Беловодское' },
-  { code: 'KBLT', name: 'Кара-Балта', city: 'Кара-Балта' },
-  { code: 'JLAB', name: 'Джалал-Абад', city: 'Джалал-Абад' },
-  { code: 'OSH', name: 'Ош', city: 'Ош' },
+  // Кыргызстан, север
+  { code: 'BSK1', name: 'Бишкек-1', city: 'Бишкек', timezone: KG },
+  { code: 'BSK2', name: 'Бишкек-2', city: 'Бишкек', timezone: KG },
+  { code: 'ALMD', name: 'Аламедин', city: 'Бишкек', timezone: KG },
+  { code: 'KANT', name: 'Кант', city: 'Кант', timezone: KG },
+  { code: 'TKMK', name: 'Токмок', city: 'Токмок', timezone: KG },
+  { code: 'BYST', name: 'Быстровка', city: 'Кемин', timezone: KG },
+  { code: 'BLKC', name: 'Балыкчы', city: 'Балыкчы', timezone: KG },
+  { code: 'BLVD', name: 'Беловодское', city: 'Беловодское', timezone: KG },
+  { code: 'KBLT', name: 'Кара-Балта', city: 'Кара-Балта', timezone: KG },
+  // Кыргызстан, юг (с севером напрямую не связан — поезда идут через Узбекистан)
+  { code: 'JLAB', name: 'Джалал-Абад', city: 'Джалал-Абад', timezone: KG },
+  { code: 'OSH', name: 'Ош', city: 'Ош', timezone: KG },
+  { code: 'KRSU', name: 'Кара-Суу', city: 'Кара-Суу', timezone: KG },
+  // Казахстан
+  { code: 'LUGV', name: 'Луговая', city: 'Луговой', timezone: KZ },
+  { code: 'SHU', name: 'Шу', city: 'Шу', timezone: KZ },
+  { code: 'ALA1', name: 'Алматы-1', city: 'Алматы', timezone: KZ },
+  { code: 'ALA2', name: 'Алматы-2', city: 'Алматы', timezone: KZ },
+  { code: 'TRZ', name: 'Тараз', city: 'Тараз', timezone: KZ },
+  { code: 'SHYM', name: 'Шымкент', city: 'Шымкент', timezone: KZ },
+  { code: 'SARY', name: 'Сарыагаш', city: 'Сарыагаш', timezone: KZ },
+  // Узбекистан
+  { code: 'TASH', name: 'Ташкент', city: 'Ташкент', timezone: UZ },
+  { code: 'ANDJ', name: 'Андижан', city: 'Андижан', timezone: UZ },
+  { code: 'KOKD', name: 'Коканд', city: 'Коканд', timezone: UZ },
 ]
 
 // ===== Поезда =====
 type CarriageSeed = { carriageNo: number; seatClass: SeatClass; rowsCount: number; layout: string }
+
+// Состав дальнего поезда: бизнес + три эконома
+const longDistance: CarriageSeed[] = [
+  { carriageNo: 1, seatClass: 'BUSINESS', rowsCount: 10, layout: 'AB_C' },
+  { carriageNo: 2, seatClass: 'ECONOMY', rowsCount: 15, layout: 'AB_CD' },
+  { carriageNo: 3, seatClass: 'ECONOMY', rowsCount: 15, layout: 'AB_CD' },
+  { carriageNo: 4, seatClass: 'ECONOMY', rowsCount: 15, layout: 'AB_CD' },
+]
 
 const trains: { number: string; name: string; carriages: CarriageSeed[] }[] = [
   {
@@ -54,11 +78,24 @@ const trains: { number: string; name: string; carriages: CarriageSeed[] }[] = [
       { carriageNo: 2, seatClass: 'ECONOMY', rowsCount: 15, layout: 'AB_CD' },
     ],
   },
+  { number: '015', name: 'Бишкек – Алматы', carriages: longDistance },
+  { number: '021', name: 'Бишкек – Ташкент', carriages: longDistance },
+  { number: '035', name: 'Джалал-Абад – Ташкент «Фергана»', carriages: longDistance },
+  {
+    number: '637',
+    name: 'Ош – Андижан',
+    carriages: [
+      { carriageNo: 1, seatClass: 'ECONOMY', rowsCount: 15, layout: 'AB_CD' },
+      { carriageNo: 2, seatClass: 'ECONOMY', rowsCount: 15, layout: 'AB_CD' },
+    ],
+  },
 ]
 
 // ===== Маршруты =====
 // km — расстояние от начала маршрута (для расчёта цены),
 // arr/dep — минуты от отправления с первой станции.
+// Время отправления маршрута — по часовому поясу первой станции.
+// На первой станции другой страны поезд стоит долго: пограничный и таможенный контроль.
 type StopSeed = { code: string; km: number; arr: number | null; dep: number | null }
 
 const issykKul: StopSeed[] = [
@@ -76,11 +113,56 @@ const karaBalta: StopSeed[] = [
   { code: 'KBLT', km: 62, arr: 80, dep: null },
 ]
 
+// Бишкек → Алматы: на запад до Луговой (граница), потом на восток через Шу
+const almaty: StopSeed[] = [
+  { code: 'BSK2', km: 0, arr: null, dep: 0 },
+  { code: 'BSK1', km: 8, arr: 15, dep: 20 },
+  { code: 'KBLT', km: 70, arr: 95, dep: 98 },
+  { code: 'LUGV', km: 95, arr: 140, dep: 230 }, // граница Кыргызстан — Казахстан
+  { code: 'SHU', km: 250, arr: 420, dep: 440 },
+  { code: 'ALA1', km: 520, arr: 820, dep: 830 },
+  { code: 'ALA2', km: 530, arr: 850, dep: null },
+]
+
+// Бишкек → Ташкент через юг Казахстана
+const tashkent: StopSeed[] = [
+  { code: 'BSK2', km: 0, arr: null, dep: 0 },
+  { code: 'BSK1', km: 8, arr: 15, dep: 20 },
+  { code: 'KBLT', km: 70, arr: 95, dep: 98 },
+  { code: 'LUGV', km: 95, arr: 140, dep: 230 }, // граница Кыргызстан — Казахстан
+  { code: 'TRZ', km: 260, arr: 380, dep: 395 },
+  { code: 'SHYM', km: 430, arr: 590, dep: 610 },
+  { code: 'SARY', km: 530, arr: 720, dep: 790 }, // граница Казахстан — Узбекистан
+  { code: 'TASH', km: 560, arr: 850, dep: null },
+]
+
+// Джалал-Абад → Ташкент через Ферганскую долину
+const fergana: StopSeed[] = [
+  { code: 'JLAB', km: 0, arr: null, dep: 0 },
+  { code: 'ANDJ', km: 85, arr: 150, dep: 240 }, // граница Кыргызстан — Узбекистан
+  { code: 'KOKD', km: 200, arr: 400, dep: 415 },
+  { code: 'TASH', km: 430, arr: 700, dep: null },
+]
+
+const oshAndijan: StopSeed[] = [
+  { code: 'OSH', km: 0, arr: null, dep: 0 },
+  { code: 'KRSU', km: 25, arr: 35, dep: 40 },
+  { code: 'ANDJ', km: 55, arr: 160, dep: null }, // граница Кыргызстан — Узбекистан
+]
+
 const routes = [
   { train: '601', name: 'Бишкек-2 – Балыкчы', departureTime: '07:30', stops: issykKul },
   { train: '601', name: 'Балыкчы – Бишкек-2', departureTime: '15:30', stops: reverse(issykKul) },
   { train: '603', name: 'Бишкек-1 – Кара-Балта', departureTime: '08:15', stops: karaBalta },
   { train: '603', name: 'Кара-Балта – Бишкек-1', departureTime: '17:40', stops: reverse(karaBalta) },
+  { train: '015', name: 'Бишкек-2 – Алматы-2', departureTime: '20:30', stops: almaty },
+  { train: '015', name: 'Алматы-2 – Бишкек-2', departureTime: '19:30', stops: reverse(almaty) },
+  { train: '021', name: 'Бишкек-2 – Ташкент', departureTime: '18:00', stops: tashkent },
+  { train: '021', name: 'Ташкент – Бишкек-2', departureTime: '19:00', stops: reverse(tashkent) },
+  { train: '035', name: 'Джалал-Абад – Ташкент', departureTime: '07:00', stops: fergana },
+  { train: '035', name: 'Ташкент – Джалал-Абад', departureTime: '08:00', stops: reverse(fergana) },
+  { train: '637', name: 'Ош – Андижан', departureTime: '09:00', stops: oshAndijan },
+  { train: '637', name: 'Андижан – Ош', departureTime: '14:00', stops: reverse(oshAndijan) },
 ]
 
 // Обратный маршрут: те же станции в обратном порядке, время в пути между ними то же
@@ -103,7 +185,7 @@ function price(km: number, seatClass: SeatClass) {
 
 // Сегодня в Бишкеке + n дней: 'YYYY-MM-DD'
 function dateIn(days: number) {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE }).format(new Date())
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: KG }).format(new Date())
   const d = new Date(`${today}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
@@ -112,9 +194,9 @@ function dateIn(days: number) {
 async function seedStations(db: Db) {
   const { rowCount } = await db.query(
     `INSERT INTO stations (code, name, city, timezone)
-     SELECT code, name, city, $4 FROM unnest($1::text[], $2::text[], $3::text[]) AS s(code, name, city)
+     SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[])
      ON CONFLICT (code) DO NOTHING`,
-    [stations.map((s) => s.code), stations.map((s) => s.name), stations.map((s) => s.city), TIMEZONE],
+    [stations.map((s) => s.code), stations.map((s) => s.name), stations.map((s) => s.city), stations.map((s) => s.timezone)],
   )
   console.log(`  станции: добавлено ${rowCount}, уже были ${stations.length - (rowCount ?? 0)}`)
 
@@ -154,7 +236,8 @@ async function seedRoutes(db: Db, stationIds: Map<string, number>, trainIds: Map
       continue
     }
     const trainId = trainIds.get(r.train)!
-    const routeId = await routesRepo.insertRoute(db, { trainId, name: r.name, departureTime: r.departureTime, timezone: TIMEZONE })
+    const timezone = stations.find((s) => s.code === r.stops[0].code)!.timezone // пояс первой станции
+    const routeId = await routesRepo.insertRoute(db, { trainId, name: r.name, departureTime: r.departureTime, timezone })
 
     await routesRepo.replaceStops(
       db,

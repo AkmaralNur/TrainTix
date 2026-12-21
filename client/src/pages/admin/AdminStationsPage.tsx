@@ -90,7 +90,7 @@ function AdminStationsPage() {
           </div>
           <div className="form-field">
             <label htmlFor="st-city">Город</label>
-            <input id="st-city" placeholder="Praha" value={form.city} onChange={(e) => update('city', e.target.value)} />
+            <input id="st-city" placeholder="Бишкек" value={form.city} onChange={(e) => update('city', e.target.value)} />
           </div>
           <div className="form-field">
             <label htmlFor="st-tz">Часовой пояс</label>

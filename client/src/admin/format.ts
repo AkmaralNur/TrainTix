@@ -1,7 +1,8 @@
 // Общие помощники — из utils/format, здесь только то, что нужно админке
 export { classText, formatDate, formatDuration, formatTime, todayIso } from '../utils/format'
 
-export const timezones = ['Asia/Bishkek']
+// Кыргызстан и соседние страны: Казахстан, Узбекистан, Таджикистан
+export const timezones = ['Asia/Bishkek', 'Asia/Almaty', 'Asia/Tashkent', 'Asia/Dushanbe']
 
 // Сколько мест в вагоне: буквы схемы (без _) × ряды
 export function seatsInCarriage(c: { layout: string; rowsCount: number }) {
